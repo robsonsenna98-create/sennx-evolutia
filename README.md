@@ -37,6 +37,9 @@ npm run dev
 - **Vercel**: projeto `sennx-evolutia`, deploy automático a cada push na
   branch `main` (após ligar o repositório). Configure as variáveis de ambiente
   listadas em `.env.example` no painel da Vercel.
+- **Ligação GitHub ↔ Vercel confirmada em 2026-12-05**: repositório
+  `robsonsenna98-create/sennx-evolutia` ligado ao projeto Vercel
+  `sennx-evolutia`, com deploy automático a cada push na `main`.
 - **Lovable (origem)**: projeto "Sennx Sales Orbit"
   (`c85ee1af-93cd-4b45-9e09-b5900ae7b2ab`) — https://lovable.dev/projects/c85ee1af-93cd-4b45-9e09-b5900ae7b2ab
 
