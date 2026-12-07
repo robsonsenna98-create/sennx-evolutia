@@ -23,6 +23,11 @@ import {
   Clock,
   Plus,
   DollarSign,
+  HelpCircle,
+  X,
+  Lightbulb,
+  PhoneCall,
+  BotMessageSquare,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -518,6 +523,38 @@ function LoginView({
 
 type AppTab = "dashboard" | "funil" | "conversas" | "campanhas" | "agente" | "integracoes" | "admin";
 
+/* Cabeçalho padrão de cada aba: o que é, para que serve e o próximo passo. */
+function TabHeader({ icon: Icon, title, desc, action }: { icon: typeof Users; title: string; desc: string; action?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
+          <Icon className="h-6 w-6" />
+        </span>
+        <div>
+          <h2 className="text-lg font-bold leading-tight">{title}</h2>
+          <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{desc}</p>
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/* Estado vazio que ensina o próximo passo em vez de só dizer que está vazio. */
+function EmptyState({ icon: Icon, title, desc, action }: { icon: typeof Users; title: string; desc: string; action?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed bg-white p-6 text-center shadow-sm">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <Icon className="h-6 w-6" />
+      </span>
+      <p className="mt-3 font-semibold">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{desc}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
 function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void }) {
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -937,6 +974,42 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
     { done: campaigns.length > 0, label: "Crie sua primeira campanha", tab: "campanhas" as AppTab },
   ];
   const integStatus = (p: string) => integrations.find((i) => i.provider === p)?.status ?? "não conectado";
+  const evoConnected = integStatus("evolution") === "conectado";
+  const metaConnected = integStatus("meta") === "conectado";
+  const whatsConnected = evoConnected || metaConnected;
+
+  // Assistente de ajuda (Eva) — respostas guiadas com os dados reais do sistema.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantAnswer, setAssistantAnswer] = useState<string | null>(null);
+  const assistantSuggestions = (): string[] => {
+    const out: string[] = [];
+    if (!companyId) out.push("Sua conta ainda não está vinculada a uma empresa — peça à equipe Sennx para vincular você.");
+    if (totalLeads === 0) out.push("1º passo: cadastre seu primeiro lead na aba Funil Kanban (nome + WhatsApp + valor).");
+    if (!whatsConnected) out.push("Conecte o WhatsApp na aba Integrações (QR code do Evolution ou API oficial da Meta) para a Eva atender.");
+    if (totalLeads > 0 && campaigns.length === 0) out.push(`Você já tem ${totalLeads} lead(s). Crie sua primeira campanha na aba Campanhas para falar com eles em massa.`);
+    if (closed.length > 0) out.push(`Parabéns: ${closed.length} venda(s) fechada(s) (${brl(closedValue)}). Os leads mais quentes estão no Dashboard.`);
+    if (out.length === 0) out.push("Tudo no caminho certo: leads no funil, WhatsApp conectado e campanhas ativas. Continue movendo os leads de etapa.");
+    return out;
+  };
+  function assistantReply(topic: string): string {
+    const tabHelp: Record<AppTab, string> = {
+      dashboard: "O Dashboard é o resumo: quantos leads, quantas vendas fechadas e quanto em dinheiro. Use os botões rápidos para cadastrar lead, criar campanha ou ir para as conversas.",
+      funil: "O Funil Kanban mostra cada lead na sua etapa (Novo → Fechado). Para mover um lead, use o seletor no cartão dele. Cadastre um lead novo no formulário no topo da aba.",
+      conversas: "Aqui chegam as conversas do WhatsApp. Clique numa conversa para ler e responder. A Eva responde sozinha quando está ativa; use o botão “Pedir resposta da Eva” quando quiser que ela responda agora.",
+      campanhas: "Campanhas enviam a mesma mensagem para vários leads de uma etapa. Use {nome} na mensagem para personalizar. Crie como rascunho e clique em “Disparar” quando estiver pronta.",
+      agente: "Aqui você ensina a Eva como vender: o nome dela, o tom de voz e o roteiro. Ela só apresenta o preço que você cadastrou — sem preço cadastrado, ela não inventa valor e chama o responsável.",
+      integracoes: "Integrações ligam o WhatsApp (Evolution por QR code ou Meta oficial) e as ligações (Twilio). Sem o WhatsApp conectado, a Eva não consegue atender — as credenciais nunca são mostradas aqui por segurança.",
+      admin: "A aba Admin é só para a equipe Sennx: criar usuários de empresa e ver as empresas cadastradas.",
+    };
+    if (topic === "tela") return tabHelp[tab];
+    if (topic === "proximo") return assistantSuggestions().join(" ");
+    if (topic === "lead") return "Para criar um lead: vá na aba Funil Kanban, preencha Nome (obrigatório), WhatsApp, e-mail e valor, e clique em “Adicionar lead”. Ele entra na etapa “Novo lead” e a Eva já pode qualificar quando o WhatsApp estiver conectado.";
+    if (topic === "campanha") return "Para criar uma campanha: vá na aba Campanhas, dê um nome, escreva a mensagem usando {nome} para personalizar, escolha o canal (WhatsApp ou Ligação) e a etapa alvo. Depois clique em “Disparar”.";
+    if (topic === "whatsapp") return whatsConnected
+      ? "Seu WhatsApp já está conectado — a Eva pode atender. Se alguma conversa não chegar, verifique o status na aba Integrações."
+      : "Para conectar o WhatsApp: vá na aba Integrações. Opção 1 (mais fácil): Evolution API — informe URL, chave e instância, clique em “Conectar e gerar QR code” e escaneie com o WhatsApp da empresa. Opção 2: API oficial da Meta, com token e Phone Number ID.";
+    return "Posso explicar esta tela, mostrar o próximo passo, ou guiar você para criar um lead, uma campanha ou conectar o WhatsApp. Escolha uma opção abaixo.";
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -1155,40 +1228,63 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="funil" className="mt-4">
-            <Card className="mb-4">
-              <CardHeader><CardTitle>Novo lead</CardTitle></CardHeader>
+            <TabHeader
+              icon={KanbanSquare}
+              title="Funil Kanban"
+              desc="Cada lead em uma etapa, do primeiro contato ao fechamento. Arraste com o seletor no cartão do lead para mudar a etapa — o valor e a pontuação andam junto."
+              action={<Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => document.getElementById("novo-lead-nome")?.focus()}><Plus className="h-4 w-4" /> Novo lead</Button>}
+            />
+            <div className="mb-4 flex flex-wrap gap-2 text-sm">
+              <Badge variant="outline" className="bg-white px-3 py-1.5">{totalLeads} lead(s) no funil</Badge>
+              <Badge variant="outline" className="bg-white px-3 py-1.5">Valor total: {brl(totalValue)}</Badge>
+              <Badge variant="outline" className="bg-white px-3 py-1.5">{closed.length} fechado(s) · {brl(closedValue)}</Badge>
+            </div>
+            <Card className="mb-4 shadow-sm">
+              <CardHeader className="pb-2"><CardTitle className="text-base">Cadastrar novo lead</CardTitle><CardDescription>Preencha o nome e o WhatsApp — o resto é opcional. O lead entra na etapa “Novo lead”.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={createLead} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome *" required />
-                  <Input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Telefone / WhatsApp" />
-                  <Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="E-mail" />
-                  <Input value={newValue} onChange={(e) => setNewValue(e.target.value)} type="number" min="0" step="0.01" placeholder="Valor (R$)" />
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}>Adicionar lead</Button>
+                  <div><Label htmlFor="novo-lead-nome">Nome *</Label><Input id="novo-lead-nome" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome do lead" required /></div>
+                  <div><Label>WhatsApp</Label><Input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="(00) 00000-0000" /></div>
+                  <div><Label>E-mail</Label><Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="lead@email.com" /></div>
+                  <div><Label>Valor (R$)</Label><Input value={newValue} onChange={(e) => setNewValue(e.target.value)} type="number" min="0" step="0.01" placeholder="0,00" /></div>
+                  <div className="flex items-end"><Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}><Plus className="h-4 w-4" /> Adicionar lead</Button></div>
                 </form>
               </CardContent>
             </Card>
             {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando leads...</p>}
             {!loading && totalLeads === 0 && (
-              <p className="rounded-lg border bg-white p-6 text-center text-sm text-slate-500">Nenhum lead ainda.</p>
+              <EmptyState
+                icon={Users}
+                title="Seu funil está vazio — vamos começar?"
+                desc="Cadastre o primeiro lead no formulário acima: nome e WhatsApp bastam. Depois conecte o WhatsApp na aba Integrações para a Eva atender e qualificar."
+                action={<Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
+              />
             )}
             <div className="flex gap-3 overflow-x-auto pb-4">
-              {STAGES.map((s) => (
-                <div key={s.id} className="w-64 shrink-0 rounded-xl border bg-white p-3">
+              {STAGES.map((s) => {
+                const stageLeads = leads.filter((l) => l.stage === s.id);
+                const stageValue = stageLeads.reduce((sum, l) => sum + (l.value || 0), 0);
+                return (
+                <div key={s.id} className="w-64 shrink-0 rounded-xl border bg-white p-3 shadow-sm">
                   <p className="flex items-center justify-between text-sm font-semibold">
-                    {s.label}
-                    <Badge variant="secondary">{leads.filter((l) => l.stage === s.id).length}</Badge>
+                    <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${stageColors[s.id] ?? "bg-slate-400"}`} />{s.label}</span>
+                    <Badge variant="secondary">{stageLeads.length}</Badge>
                   </p>
+                  <p className="mt-0.5 text-xs text-slate-500">{brl(stageValue)} nesta etapa</p>
                   <div className="mt-3 space-y-2">
-                    {leads.filter((l) => l.stage === s.id).map((l) => (
+                    {stageLeads.length === 0 && <p className="rounded-lg border border-dashed bg-slate-50 p-3 text-center text-xs text-slate-400">Nenhum lead aqui ainda</p>}
+                    {stageLeads.map((l) => (
                       <div key={l.id} className="rounded-lg border bg-slate-50 p-3">
                         <p className="font-medium">{l.name}</p>
                         <p className="text-xs text-slate-500">{l.phone ?? "Sem telefone"}</p>
+                        {l.email && <p className="truncate text-xs text-slate-500">{l.email}</p>}
                         <p className="mt-1 text-xs">
                           <Badge variant={l.score >= 70 ? "default" : "outline"}>Score {l.score}</Badge>{" "}
                           <span className="font-semibold text-emerald-700">{brl(l.value || 0)}</span>
                         </p>
+                        <Label className="mt-2 text-[11px] text-slate-500">Mover para a etapa:</Label>
                         <Select value={l.stage} onValueChange={(v) => void moveLead(l.id, v)}>
-                          <SelectTrigger className="mt-2 h-8 text-xs"><SelectValue placeholder="Mover para..." /></SelectTrigger>
+                          <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue placeholder="Mover para..." /></SelectTrigger>
                           <SelectContent>
                             {STAGES.map((st) => (
                               <SelectItem key={st.id} value={st.id}>{st.label}</SelectItem>
@@ -1199,28 +1295,45 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     ))}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </TabsContent>
 
           <TabsContent value="conversas" className="mt-4">
+            <TabHeader
+              icon={MessageCircle}
+              title="Conversas do WhatsApp"
+              desc="Aqui chegam as mensagens dos seus leads. Clique numa conversa para ler e responder — a Eva atende sozinha quando está ativa."
+              action={whatsConnected ? <Badge className="bg-emerald-600 px-3 py-1.5">WhatsApp conectado</Badge> : <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
+            />
+            {!whatsConnected && (
+              <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                O WhatsApp ainda não está conectado — as conversas só aparecem depois da conexão na aba Integrações.
+              </p>
+            )}
             <div className="grid gap-4 lg:grid-cols-3">
-              <Card className="lg:col-span-1">
-                <CardHeader><CardTitle>Conversas</CardTitle></CardHeader>
+              <Card className="shadow-sm lg:col-span-1">
+                <CardHeader className="pb-2"><CardTitle className="text-base">Suas conversas ({convs.length})</CardTitle><CardDescription>As mais recentes primeiro.</CardDescription></CardHeader>
                 <CardContent>
                   {convs.length === 0 ? (
-                    <p className="text-sm text-slate-500">Nenhuma conversa ainda.</p>
+                    <EmptyState
+                      icon={MessageCircle}
+                      title="Nenhuma conversa ainda"
+                      desc="Quando um lead falar no WhatsApp da empresa, a conversa aparece aqui e a Eva responde na hora."
+                      action={<Button variant="outline" onClick={() => setTab("integracoes")}>Conectar WhatsApp</Button>}
+                    />
                   ) : (
                     <ul className="space-y-2">
                       {convs.map((c) => (
                         <li key={c.id}>
                           <button
                             onClick={() => void openConversation(c)}
-                            className={`w-full rounded-lg border p-3 text-left hover:bg-slate-50 ${openConv?.id === c.id ? "border-emerald-500 bg-emerald-50" : ""}`}
+                            className={`w-full rounded-lg border p-3 text-left hover:bg-slate-50 ${openConv?.id === c.id ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500" : ""}`}
                           >
                             <p className="font-medium">{c.contact_name}</p>
                             <p className="text-xs text-slate-500">{c.phone ?? "Sem telefone"} · {fmtDate(c.last_message_at)}</p>
-                            {c.eva_active && <Badge className="mt-1 bg-emerald-600">Eva ativa</Badge>}
+                            {c.eva_active ? <Badge className="mt-1 bg-emerald-600">Eva ativa</Badge> : <Badge variant="outline" className="mt-1">Eva pausada</Badge>}
                           </button>
                         </li>
                       ))}
@@ -1228,11 +1341,14 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   )}
                 </CardContent>
               </Card>
-              <Card className="lg:col-span-2">
-                <CardHeader><CardTitle>{openConv ? `Conversa com ${openConv.contact_name}` : "Selecione uma conversa"}</CardTitle></CardHeader>
+              <Card className="shadow-sm lg:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">{openConv ? `Conversa com ${openConv.contact_name}` : "Selecione uma conversa"}</CardTitle>
+                  <CardDescription>{openConv ? `${openConv.phone ?? "Sem telefone"} · ${openConv.eva_active ? "A Eva está atendendo esta conversa" : "A Eva está pausada aqui — só você responde"}` : "Escolha uma conversa na lista ao lado para ver as mensagens e responder."}</CardDescription>
+                </CardHeader>
                 <CardContent>
                   {!openConv ? (
-                    <p className="text-sm text-slate-500">Escolha uma conversa na lista para ver as mensagens.</p>
+                    <EmptyState icon={MessageCircle} title="Nada selecionado" desc="Clique numa conversa na lista para abrir o histórico, responder ou pedir ajuda da Eva." />
                   ) : (
                     <>
                       <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-3">
@@ -1254,9 +1370,14 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                           <Send className="h-4 w-4" /> Enviar
                         </Button>
                       </div>
-                      <Button variant="outline" className="mt-2" onClick={() => void askEvaNow()} disabled={sending}>
-                        <Bot className="h-4 w-4" /> Pedir resposta da Eva
-                      </Button>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button variant="outline" onClick={() => void askEvaNow()} disabled={sending}>
+                          <Bot className="h-4 w-4" /> Pedir resposta da Eva
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setAssistantOpen(true)}>
+                          <HelpCircle className="h-4 w-4" /> Não sei o que responder
+                        </Button>
+                      </div>
                     </>
                   )}
                 </CardContent>
@@ -1265,12 +1386,22 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
           </TabsContent>
 
           <TabsContent value="campanhas" className="mt-4">
-            <Card className="mb-4">
-              <CardHeader><CardTitle>Nova campanha</CardTitle><CardDescription>Use {"{nome}"} na mensagem para personalizar com o primeiro nome do lead.</CardDescription></CardHeader>
+            <TabHeader
+              icon={Megaphone}
+              title="Campanhas de disparo"
+              desc="Envie a mesma mensagem para vários leads de uma etapa de uma vez — no WhatsApp ou por ligação. Use {nome} na mensagem para chamar cada lead pelo nome."
+            />
+            <div className="mb-4 flex flex-wrap gap-2 text-sm">
+              <Badge variant="outline" className="bg-white px-3 py-1.5">{campaigns.length} campanha(s)</Badge>
+              <Badge variant="outline" className="bg-white px-3 py-1.5">{campaigns.reduce((a, c) => a + (c.sent || 0), 0)} enviada(s)</Badge>
+              <Badge variant="outline" className="bg-white px-3 py-1.5">{campaigns.reduce((a, c) => a + (c.failed || 0), 0)} falha(s)</Badge>
+            </div>
+            <Card className="mb-4 shadow-sm">
+              <CardHeader className="pb-2"><CardTitle className="text-base">Criar nova campanha</CardTitle><CardDescription>Passo 1: nome e mensagem. Passo 2: canal e público. Passo 3: clicar em “Disparar” no cartão da campanha.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={createCampaign} className="space-y-3">
-                  <Input value={campName} onChange={(e) => setCampName(e.target.value)} placeholder="Nome da campanha *" required />
-                  <Textarea value={campMsg} onChange={(e) => setCampMsg(e.target.value)} placeholder="Mensagem — ex.: Olá {nome}! Temos uma oferta especial para você." required />
+                  <div><Label>Nome da campanha *</Label><Input value={campName} onChange={(e) => setCampName(e.target.value)} placeholder="Ex.: Oferta de fim de semana" required /></div>
+                  <div><Label>Mensagem *</Label><Textarea value={campMsg} onChange={(e) => setCampMsg(e.target.value)} placeholder="Ex.: Olá {nome}! Temos uma oferta especial para você." required /></div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <Label>Canal</Label>
@@ -1283,121 +1414,170 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       </Select>
                     </div>
                     <div>
-                      <Label>Etapa alvo (opcional)</Label>
+                      <Label>Enviar para quem?</Label>
                       <Select value={campStage || "todas"} onValueChange={(v) => setCampStage(v === "todas" ? "" : v)}>
                         <SelectTrigger><SelectValue placeholder="Todas as etapas" /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="todas">Todas as etapas</SelectItem>
+                          <SelectItem value="todas">Todos os leads</SelectItem>
                           {STAGES.map((s) => (
-                            <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>
+                            <SelectItem key={s.id} value={s.id}>Só leads em: {s.label}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}>Criar campanha</Button>
+                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}><Megaphone className="h-4 w-4" /> Criar campanha</Button>
                 </form>
               </CardContent>
             </Card>
             {campaigns.length === 0 ? (
-              <p className="rounded-lg border bg-white p-6 text-center text-sm text-slate-500">Nenhuma campanha ainda.</p>
+              <EmptyState
+                icon={Megaphone}
+                title="Nenhuma campanha ainda"
+                desc="Crie a primeira no formulário acima: escreva a mensagem, escolha para quem enviar e depois clique em “Disparar”. Comece com os leads novos ou qualificados."
+                action={totalLeads === 0 ? <Button variant="outline" onClick={() => setTab("funil")}>Cadastrar leads primeiro</Button> : undefined}
+              />
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
-                {campaigns.map((c) => (
-                  <Card key={c.id}>
-                    <CardHeader>
-                      <CardTitle className="flex items-center justify-between gap-2">
+                {campaigns.map((c) => {
+                  const donePct = c.total > 0 ? Math.round((c.sent / c.total) * 100) : 0;
+                  return (
+                  <Card key={c.id} className="shadow-sm">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center justify-between gap-2 text-base">
                         {c.name}
-                        <Badge variant="outline">{c.status}</Badge>
+                        <Badge variant={c.status === "rascunho" ? "outline" : "default"}>{c.status}</Badge>
                       </CardTitle>
                       <CardDescription>
-                        {c.channel === "ligacao" ? "Ligação" : "WhatsApp"} · {c.target_stage ? stageLabel(c.target_stage) : "Todas as etapas"}
+                        {c.channel === "ligacao" ? "Ligação" : "WhatsApp"} · {c.target_stage ? `Só: ${stageLabel(c.target_stage)}` : "Todos os leads"}
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-sm text-slate-600">{c.message}</p>
-                      <p className="mt-2 text-xs text-slate-500">
-                        Total: {c.total} · Enviados: {c.sent} · Falhas: {c.failed}
-                      </p>
+                      <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{c.message}</p>
+                      <div className="mt-3">
+                        <div className="flex justify-between text-xs text-slate-500"><span>Enviados: {c.sent} de {c.total}</span><span>{donePct}%</span></div>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${donePct}%` }} /></div>
+                        <p className="mt-1 text-xs text-slate-500">Falhas: {c.failed}</p>
+                      </div>
                       <Button size="sm" className="mt-3 bg-blue-600 hover:bg-blue-700" onClick={() => void dispatch(c)}>
-                        <Megaphone className="h-4 w-4" /> Disparar
+                        <Megaphone className="h-4 w-4" /> Disparar agora
                       </Button>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             )}
           </TabsContent>
 
           <TabsContent value="agente" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Agente IA — {agentName}</CardTitle>
-                <CardDescription>
-                  Configure como a agente atende no WhatsApp: nome, tom de voz e o roteiro de vendas.
-                  Ela só apresenta o preço cadastrado na oferta da empresa.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={saveAgent} className="space-y-4">
-                  <div>
-                    <Label htmlFor="agent-nome">Nome da agente</Label>
-                    <Input id="agent-nome" value={agentName} onChange={(e) => setAgentName(e.target.value)} />
-                  </div>
-                  <div>
-                    <Label htmlFor="agent-tom">Tom de voz</Label>
-                    <Input id="agent-tom" value={agentTone} onChange={(e) => setAgentTone(e.target.value)} placeholder="Ex.: simpática, direta e profissional" />
-                  </div>
-                  <div>
-                    <Label htmlFor="agent-script">Roteiro de vendas</Label>
-                    <Textarea id="agent-script" rows={8} value={agentScript} onChange={(e) => setAgentScript(e.target.value)} placeholder="Ex.: Cumprimente o lead, pergunte o que ele procura, apresente a oferta cadastrada, contorne objeções e feche a venda..." />
-                  </div>
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}>Salvar configurações</Button>
-                </form>
-              </CardContent>
-            </Card>
+            <TabHeader
+              icon={Bot}
+              title="Agente IA — Eva"
+              desc="Aqui você ensina a Eva como vender no WhatsApp: o nome dela, o tom de voz e o roteiro. Ela responde na hora, qualifica de 0 a 100 e só apresenta o preço que você cadastrou."
+              action={<Button variant="outline" onClick={() => setTab("conversas")}><MessageCircle className="h-4 w-4" /> Ver conversas da Eva</Button>}
+            />
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card className="shadow-sm lg:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Configurar a {agentName}</CardTitle>
+                  <CardDescription>Salve e a Eva já passa a atender com essas configurações.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={saveAgent} className="space-y-4">
+                    <div>
+                      <Label htmlFor="agent-nome">Nome da agente</Label>
+                      <Input id="agent-nome" value={agentName} onChange={(e) => setAgentName(e.target.value)} />
+                      <p className="mt-1 text-xs text-slate-500">É assim que ela se apresenta aos leads.</p>
+                    </div>
+                    <div>
+                      <Label htmlFor="agent-tom">Tom de voz</Label>
+                      <Input id="agent-tom" value={agentTone} onChange={(e) => setAgentTone(e.target.value)} placeholder="Ex.: simpática, direta e profissional" />
+                      <p className="mt-1 text-xs text-slate-500">Exemplo: “simpática e direta”, “formal”, “descontraída”.</p>
+                    </div>
+                    <div>
+                      <Label htmlFor="agent-script">Roteiro de vendas</Label>
+                      <Textarea id="agent-script" rows={8} value={agentScript} onChange={(e) => setAgentScript(e.target.value)} placeholder="Ex.: 1) Cumprimente o lead pelo nome. 2) Pergunte o que ele procura. 3) Apresente a oferta cadastrada. 4) Contorne objeções. 5) Feche a venda e confirme os dados." />
+                      <p className="mt-1 text-xs text-slate-500">Dica: escreva os passos na ordem — cumprimento, pergunta, oferta, objeção, fechamento.</p>
+                    </div>
+                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}>Salvar configurações</Button>
+                  </form>
+                </CardContent>
+              </Card>
+              <div className="space-y-4">
+                <Card className="border-emerald-200 bg-emerald-50 shadow-sm">
+                  <CardHeader className="pb-2"><CardTitle className="text-base">Como a {agentName} trabalha</CardTitle></CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2 text-sm text-slate-700">
+                      <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Responde na hora, 24h por dia</li>
+                      <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Qualifica cada lead de 0 a 100</li>
+                      <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Apresenta a oferta e contorna objeções</li>
+                      <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> Passa para um humano quando pedem</li>
+                    </ul>
+                  </CardContent>
+                </Card>
+                <Card className="shadow-sm">
+                  <CardHeader className="pb-2"><CardTitle className="text-base">Status</CardTitle></CardHeader>
+                  <CardContent className="space-y-2 text-sm">
+                    <p className="flex items-center justify-between">WhatsApp <Badge variant={whatsConnected ? "default" : "outline"}>{whatsConnected ? "conectado" : "não conectado"}</Badge></p>
+                    <p className="flex items-center justify-between">Conversas atendidas <Badge variant="outline">{convs.length}</Badge></p>
+                    {!whatsConnected && (
+                      <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}>
+                        <Plug className="h-4 w-4" /> Conectar WhatsApp para ativar a Eva
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="integracoes" className="mt-4">
-            <Card className="mb-4">
-              <CardHeader><CardTitle>Status das integrações</CardTitle></CardHeader>
-              <CardContent>
-                <ul className="space-y-2 text-sm">
-                  {(["evolution", "meta", "twilio"] as const).map((p) => (
-                    <li key={p} className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{p === "evolution" ? "WhatsApp — Evolution API" : p === "meta" ? "WhatsApp — Meta (oficial)" : "Ligações — Twilio"}</span>
-                      <span className="flex items-center gap-2">
-                        <Badge variant={integStatus(p) === "conectado" ? "default" : "outline"}>{integStatus(p)}</Badge>
-                        {integStatus(p) !== "não conectado" && (
-                          <Button size="sm" variant="outline" onClick={() => void disconnect(p)}>Desconectar</Button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-xs text-slate-500">
-                  Por segurança, as credenciais salvas nunca são exibidas aqui — apenas o provedor e o status.
-                </p>
-              </CardContent>
-            </Card>
+            <TabHeader
+              icon={Plug}
+              title="Integrações"
+              desc="Conecte o WhatsApp da sua empresa e as ligações. Sem o WhatsApp conectado, a Eva não consegue atender — por isso comece por aqui."
+            />
+            <div className="mb-4 grid gap-3 sm:grid-cols-3">
+              {(["evolution", "meta", "twilio"] as const).map((p, i) => {
+                const label = p === "evolution" ? "WhatsApp — Evolution API" : p === "meta" ? "WhatsApp — Meta (oficial)" : "Ligações — Twilio";
+                const st = integStatus(p);
+                const ok = st === "conectado";
+                return (
+                  <Card key={p} className={`shadow-sm ${ok ? "border-emerald-300 bg-emerald-50" : ""}`}>
+                    <CardContent className="pt-4">
+                      <p className="flex items-center gap-2 text-sm font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-emerald-600 shadow-sm">{i + 1}</span>{label}</p>
+                      <p className="mt-2 flex items-center justify-between text-sm">
+                        <Badge variant={ok ? "default" : "outline"}>{ok ? "Conectado" : st}</Badge>
+                        {st !== "não conectado" && <Button size="sm" variant="outline" onClick={() => void disconnect(p)}>Desconectar</Button>}
+                      </p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+            <p className="mb-4 rounded-xl border bg-white p-3 text-sm text-slate-600 shadow-sm">
+              <ShieldCheck className="mr-1 inline h-4 w-4 text-emerald-600" />
+              Por segurança, as credenciais salvas nunca são exibidas aqui — apenas o provedor e o status.
+            </p>
 
             <div className="grid gap-4 lg:grid-cols-3">
-              <Card>
+              <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Phone className="h-5 w-5 text-emerald-600" /> Evolution API</CardTitle>
-                  <CardDescription>Conecte o WhatsApp via QR code.</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-base"><Phone className="h-5 w-5 text-emerald-600" /> 1 · Evolution API</CardTitle>
+                  <CardDescription>Conecte o WhatsApp via QR code — o jeito mais rápido.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={connectEvo} className="space-y-3">
-                    <Input value={evoUrl} onChange={(e) => setEvoUrl(e.target.value)} placeholder="URL da API Evolution *" required />
-                    <Input value={evoKey} onChange={(e) => setEvoKey(e.target.value)} placeholder="Chave da API *" type="password" required />
-                    <Input value={evoInstance} onChange={(e) => setEvoInstance(e.target.value)} placeholder="Nome da instância * (letras, números, - ou _)" required />
+                    <div><Label>URL da API Evolution *</Label><Input value={evoUrl} onChange={(e) => setEvoUrl(e.target.value)} placeholder="https://sua-api-evolution.com" required /></div>
+                    <div><Label>Chave da API *</Label><Input value={evoKey} onChange={(e) => setEvoKey(e.target.value)} placeholder="Sua chave da Evolution" type="password" required /></div>
+                    <div><Label>Nome da instância *</Label><Input value={evoInstance} onChange={(e) => setEvoInstance(e.target.value)} placeholder="Ex.: sennx-empresa (letras, números, - ou _)" required /></div>
                     <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">Conectar e gerar QR code</Button>
                   </form>
                   {evoQr && (
                     <div className="mt-4 text-center">
                       <img src={evoQr.startsWith("data:") ? evoQr : `data:image/png;base64,${evoQr}`} alt="QR code do WhatsApp" className="mx-auto max-w-[220px] rounded-lg border" />
-                      <p className="mt-2 text-xs text-slate-500">Escaneie com o WhatsApp da empresa e depois clique em “Verificar status”.</p>
+                      <p className="mt-2 text-xs text-slate-500">Passo final: escaneie com o WhatsApp da empresa e depois clique em “Verificar status”.</p>
                     </div>
                   )}
                   <Button variant="outline" className="mt-3 w-full" onClick={() => void checkEvo()}>
@@ -1406,32 +1586,34 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-blue-600" /> Meta — WhatsApp oficial</CardTitle>
-                  <CardDescription>Use a API oficial do WhatsApp Business.</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-base"><MessageCircle className="h-5 w-5 text-blue-600" /> 2 · Meta — WhatsApp oficial</CardTitle>
+                  <CardDescription>Use a API oficial do WhatsApp Business, com token.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={saveMeta} className="space-y-3">
-                    <Input value={metaToken} onChange={(e) => setMetaToken(e.target.value)} placeholder="Token de acesso *" type="password" required />
-                    <Input value={metaPhoneId} onChange={(e) => setMetaPhoneId(e.target.value)} placeholder="Phone Number ID *" required />
+                    <div><Label>Token de acesso *</Label><Input value={metaToken} onChange={(e) => setMetaToken(e.target.value)} placeholder="Token da Meta" type="password" required /></div>
+                    <div><Label>Phone Number ID *</Label><Input value={metaPhoneId} onChange={(e) => setMetaPhoneId(e.target.value)} placeholder="ID do número no Meta" required /></div>
                     <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">Salvar e validar Meta</Button>
                   </form>
+                  <p className="mt-3 text-xs text-slate-500">Você encontra o token e o Phone Number ID no painel do Meta for Developers, no app do WhatsApp Business.</p>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="shadow-sm">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Phone className="h-5 w-5 text-blue-600" /> Twilio — Ligações</CardTitle>
-                  <CardDescription>Para campanhas de ligação.</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-base"><PhoneCall className="h-5 w-5 text-blue-600" /> 3 · Twilio — Ligações</CardTitle>
+                  <CardDescription>Para campanhas de ligação para os leads.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={saveTwilio} className="space-y-3">
-                    <Input value={twSid} onChange={(e) => setTwSid(e.target.value)} placeholder="Account SID (AC...) *" required />
-                    <Input value={twToken} onChange={(e) => setTwToken(e.target.value)} placeholder="Auth Token *" type="password" required />
-                    <Input value={twFrom} onChange={(e) => setTwFrom(e.target.value)} placeholder="Número de origem *" required />
+                    <div><Label>Account SID *</Label><Input value={twSid} onChange={(e) => setTwSid(e.target.value)} placeholder="AC..." required /></div>
+                    <div><Label>Auth Token *</Label><Input value={twToken} onChange={(e) => setTwToken(e.target.value)} placeholder="Token da Twilio" type="password" required /></div>
+                    <div><Label>Número de origem *</Label><Input value={twFrom} onChange={(e) => setTwFrom(e.target.value)} placeholder="+55..." required /></div>
                     <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">Salvar e validar Twilio</Button>
                   </form>
+                  <p className="mt-3 text-xs text-slate-500">Sem a Twilio, as campanhas de ligação ficam como “pendente” — nunca são fingidas como feitas.</p>
                 </CardContent>
               </Card>
             </div>
@@ -1439,50 +1621,59 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
           {tenant.isSuperAdmin && (
             <TabsContent value="admin" className="mt-4">
-              <Card className="mb-4">
-                <CardHeader>
-                  <CardTitle>Criar usuário de empresa</CardTitle>
+              <TabHeader
+                icon={ShieldCheck}
+                title="Admin — Sennx"
+                desc="Área exclusiva da equipe Sennx: criar usuários para as empresas clientes e acompanhar as empresas cadastradas. Cada usuário só vê a empresa dele."
+              />
+              <div className="mb-4 flex flex-wrap gap-2 text-sm">
+                <Badge variant="outline" className="bg-white px-3 py-1.5">{companies.length} empresa(s) cadastrada(s)</Badge>
+                <Badge variant="outline" className="bg-white px-3 py-1.5">{tenant.companyName ?? "Sua empresa"} · Plano {tenant.planName ?? "—"}</Badge>
+              </div>
+              <Card className="mb-4 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Criar usuário de empresa</CardTitle>
                   <CardDescription>
-                    Apenas a equipe Sennx pode criar usuários. O usuário passa a acessar somente a
-                    empresa selecionada.
+                    Passo 1: escolha a empresa e o cargo. Passo 2: preencha nome, e-mail e senha. O usuário já nasce com acesso só àquela empresa.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={createUser} className="grid gap-3 sm:grid-cols-2">
-                    <Input value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="Nome completo *" required />
-                    <Input value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} type="email" placeholder="E-mail *" required />
-                    <Input value={admPass} onChange={(e) => setAdmPass(e.target.value)} type="password" placeholder="Senha *" required />
-                    <Select value={admRole} onValueChange={setAdmRole}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="agent">Agente (vendedor)</SelectItem>
-                        <SelectItem value="company_admin">Administrador da empresa</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Select value={admCompany} onValueChange={setAdmCompany}>
+                    <div><Label>Empresa *</Label><Select value={admCompany} onValueChange={setAdmCompany}>
                       <SelectTrigger><SelectValue placeholder="Selecione a empresa *" /></SelectTrigger>
                       <SelectContent>
                         {companies.map((c) => (
                           <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                         ))}
                       </SelectContent>
-                    </Select>
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 sm:col-span-2" disabled={!admCompany}>
+                    </Select></div>
+                    <div><Label>Cargo *</Label><Select value={admRole} onValueChange={setAdmRole}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="agent">Agente (vendedor)</SelectItem>
+                        <SelectItem value="company_admin">Administrador da empresa</SelectItem>
+                      </SelectContent>
+                    </Select></div>
+                    <div><Label>Nome completo *</Label><Input value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="Nome do usuário" required /></div>
+                    <div><Label>E-mail *</Label><Input value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} type="email" placeholder="usuario@empresa.com" required /></div>
+                    <div><Label>Senha *</Label><Input value={admPass} onChange={(e) => setAdmPass(e.target.value)} type="password" placeholder="Senha inicial (mín. 6 caracteres)" required /></div>
+                    <div className="flex items-end"><Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={!admCompany}>
                       Criar usuário
-                    </Button>
+                    </Button></div>
                   </form>
+                  <p className="mt-3 text-xs text-slate-500">Se aparecer “e-mail já registrado”, esse e-mail já tem conta — use outro e-mail ou apague o usuário em Supabase → Authentication → Users.</p>
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader><CardTitle>Empresas cadastradas</CardTitle></CardHeader>
+              <Card className="shadow-sm">
+                <CardHeader className="pb-2"><CardTitle className="text-base">Empresas cadastradas ({companies.length})</CardTitle><CardDescription>Todas as empresas clientes do sistema.</CardDescription></CardHeader>
                 <CardContent>
                   {companies.length === 0 ? (
-                    <p className="text-sm text-slate-500">Nenhuma empresa cadastrada.</p>
+                    <EmptyState icon={ShieldCheck} title="Nenhuma empresa cadastrada" desc="As empresas aparecem aqui quando o primeiro usuário cria a conta — o sistema cria a empresa dele automaticamente." />
                   ) : (
                     <ul className="space-y-2 text-sm">
                       {companies.map((c) => (
-                        <li key={c.id} className="flex items-center justify-between rounded-lg border p-3">
-                          <span className="font-medium">{c.name}</span>
+                        <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+                          <span className="flex items-center gap-2 font-medium"><span className={`h-2.5 w-2.5 rounded-full ${c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />{c.name}</span>
                           <Badge variant="outline">{c.status}</Badge>
                         </li>
                       ))}
@@ -1494,6 +1685,55 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
           )}
         </Tabs>
       </main>
+
+      {/* Assistente de ajuda — Eva, em todas as abas */}
+      {assistantOpen ? (
+        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border bg-white shadow-2xl">
+          <div className="flex items-center justify-between bg-gradient-to-r from-emerald-600 to-blue-700 px-4 py-3 text-white">
+            <p className="flex items-center gap-2 font-semibold">
+              <Bot className="h-5 w-5" /> Eva — sua assistente
+            </p>
+            <button onClick={() => setAssistantOpen(false)} aria-label="Fechar assistente" className="rounded p-1 hover:bg-white/20">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto p-4">
+            <div className="rounded-xl bg-emerald-50 p-3 text-sm text-slate-700">
+              <p className="flex items-center gap-2 font-semibold text-emerald-800"><Lightbulb className="h-4 w-4" /> Como posso ajudar?</p>
+              <p className="mt-1">Pergunte sobre esta tela ou peça o próximo passo — uso os seus dados reais do sistema.</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Próximos passos para você</p>
+              <ul className="mt-1 space-y-1.5">
+                {assistantSuggestions().map((sug) => (
+                  <li key={sug} className="flex gap-2 rounded-lg border bg-slate-50 p-2 text-sm">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {sug}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {assistantAnswer && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-700">{assistantAnswer}</div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" variant="outline" onClick={() => setAssistantAnswer(assistantReply("tela"))}>Explicar esta tela</Button>
+              <Button size="sm" variant="outline" onClick={() => setAssistantAnswer(assistantReply("proximo"))}>Qual o próximo passo?</Button>
+              <Button size="sm" variant="outline" onClick={() => setAssistantAnswer(assistantReply("lead"))}>Como criar um lead?</Button>
+              <Button size="sm" variant="outline" onClick={() => setAssistantAnswer(assistantReply("campanha"))}>Como criar campanha?</Button>
+              <Button size="sm" variant="outline" className="col-span-2" onClick={() => setAssistantAnswer(assistantReply("whatsapp"))}>Como conectar o WhatsApp?</Button>
+            </div>
+            <p className="text-center text-[11px] text-slate-400">A Eva ajuda com o sistema. Para vender, ela precisa do WhatsApp conectado.</p>
+          </div>
+        </div>
+      ) : (
+        <button
+          onClick={() => setAssistantOpen(true)}
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-xl hover:brightness-110"
+          aria-label="Abrir assistente de ajuda"
+        >
+          <BotMessageSquare className="h-5 w-5" /> Precisa de ajuda?
+        </button>
+      )}
     </div>
   );
 }
