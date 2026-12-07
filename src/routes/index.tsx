@@ -21,6 +21,8 @@ import {
   Zap,
   Target,
   Clock,
+  Plus,
+  DollarSign,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -673,7 +675,12 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
   useEffect(() => {
     setNotice(null);
-    if (tab === "dashboard" || tab === "funil") void loadLeads();
+    if (tab === "dashboard") {
+      void loadLeads();
+      void loadConversations();
+      void loadCampaigns();
+    }
+    if (tab === "funil") void loadLeads();
     if (tab === "conversas") void loadConversations();
     if (tab === "campanhas") void loadCampaigns();
     if (tab === "agente") void loadAgent();
@@ -911,13 +918,31 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   const closed = leads.filter((l) => l.stage === "ganho");
   const totalValue = leads.reduce((s, l) => s + (l.value || 0), 0);
   const closedValue = closed.reduce((s, l) => s + (l.value || 0), 0);
+  const conversionRate = totalLeads ? Math.round((closed.length / totalLeads) * 100) : 0;
+  const avgTicket = totalLeads ? totalValue / totalLeads : 0;
+  const topLeads = [...leads].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+  const firstName = tenant.fullName?.split(" ")[0] ?? tenant.email.split("@")[0];
+  const stageColors: Record<string, string> = {
+    novo: "bg-slate-400",
+    contato: "bg-sky-500",
+    qualificado: "bg-blue-600",
+    reuniao: "bg-violet-500",
+    proposta: "bg-amber-500",
+    negociacao: "bg-orange-500",
+    ganho: "bg-emerald-500",
+  };
+  const steps = [
+    { done: totalLeads > 0, label: "Cadastre seu primeiro lead", tab: "funil" as AppTab },
+    { done: convs.length > 0, label: "Receba a primeira conversa no WhatsApp", tab: "conversas" as AppTab },
+    { done: campaigns.length > 0, label: "Crie sua primeira campanha", tab: "campanhas" as AppTab },
+  ];
   const integStatus = (p: string) => integrations.find((i) => i.provider === p)?.status ?? "não conectado";
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-40 border-b bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
               <Sparkles className="h-5 w-5" />
             </span>
@@ -925,6 +950,9 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
               <p className="font-bold leading-tight">Sennx Evolutia</p>
               <p className="text-xs text-slate-500">{tenant.companyName ?? "Sem empresa vinculada"} · {tenant.email}</p>
             </div>
+            {tenant.planName && (
+              <Badge className="hidden bg-emerald-100 text-emerald-800 hover:bg-emerald-100 sm:inline-flex">Plano {tenant.planName}</Badge>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={onLogout}>
             <LogOut className="h-4 w-4" /> Sair
@@ -957,36 +985,173 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
             {tenant.isSuperAdmin && <TabsTrigger value="admin">Admin</TabsTrigger>}
           </TabsList>
 
-          <TabsContent value="dashboard" className="mt-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card><CardHeader><CardTitle className="text-sm text-slate-500">Total de leads</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">{totalLeads}</p></CardContent></Card>
-              <Card><CardHeader><CardTitle className="text-sm text-slate-500">Vendas fechadas</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-emerald-600">{closed.length}</p></CardContent></Card>
-              <Card><CardHeader><CardTitle className="text-sm text-slate-500">Valor total dos leads</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">{brl(totalValue)}</p></CardContent></Card>
-              <Card><CardHeader><CardTitle className="text-sm text-slate-500">Valor fechado</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-emerald-600">{brl(closedValue)}</p></CardContent></Card>
-            </div>
-            <Card className="mt-4">
-              <CardHeader><CardTitle>Leads por etapa</CardTitle></CardHeader>
-              <CardContent>
-                {totalLeads === 0 ? (
-                  <p className="text-sm text-slate-500">Nenhum lead ainda. Cadastre o primeiro na aba Funil Kanban.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {STAGES.map((s) => {
-                      const n = leads.filter((l) => l.stage === s.id).length;
-                      return (
-                        <li key={s.id} className="flex items-center justify-between text-sm">
-                          <span>{s.label}</span>
-                          <Badge variant="secondary">{n}</Badge>
-                        </li>
-                      );
-                    })}
-                  </ul>
+          <TabsContent value="dashboard" className="mt-4 space-y-4">
+            {/* Saudação + ações rápidas */}
+            <div className="flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-blue-700 p-5 text-white shadow-md sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-bold leading-tight sm:text-2xl">Olá, {firstName}!</h2>
+                <p className="mt-1 text-sm text-emerald-50">
+                  {totalLeads === 0
+                    ? "Seu funil está pronto. Cadastre o primeiro lead e deixe a Eva trabalhar por você."
+                    : `Você tem ${totalLeads} lead${totalLeads === 1 ? "" : "s"} no funil e ${closed.length} venda${closed.length === 1 ? "" : "s"} fechada${closed.length === 1 ? "" : "s"}.`}
+                </p>
+                {tenant.planName && (
+                  <Badge className="mt-2 bg-white/20 text-white hover:bg-white/20">Plano {tenant.planName}</Badge>
                 )}
-              </CardContent>
-            </Card>
-            {tenant.planName && (
-              <p className="mt-4 text-sm text-slate-500">Plano da empresa: {tenant.planName}</p>
-            )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <Button size="sm" className="bg-white text-emerald-700 hover:bg-emerald-50" onClick={() => setTab("funil")}>
+                  <Plus className="h-4 w-4" /> Novo lead
+                </Button>
+                <Button size="sm" variant="outline" className="border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setTab("campanhas")}>
+                  <Megaphone className="h-4 w-4" /> Nova campanha
+                </Button>
+                <Button size="sm" variant="outline" className="border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setTab("conversas")}>
+                  <MessageCircle className="h-4 w-4" /> Conversas
+                </Button>
+                <Button size="sm" variant="outline" className="border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white" onClick={() => setTab("agente")}>
+                  <Bot className="h-4 w-4" /> Configurar Eva
+                </Button>
+              </div>
+            </div>
+
+            {/* Cartões de resumo */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <Card className="border-t-4 border-t-sky-500 shadow-sm">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-slate-500">Total de leads</p>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-100 text-sky-600"><Users className="h-5 w-5" /></span>
+                  </div>
+                  <p className="mt-1 text-3xl font-extrabold">{totalLeads}</p>
+                  <p className="mt-1 text-xs text-slate-500">{totalLeads === 0 ? "Nenhum lead ainda" : `${leads.filter((l) => l.stage === "novo").length} lead(s) novo(s)`}</p>
+                </CardContent>
+              </Card>
+              <Card className="border-t-4 border-t-emerald-500 shadow-sm">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-slate-500">Vendas fechadas</p>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600"><CheckCircle2 className="h-5 w-5" /></span>
+                  </div>
+                  <p className="mt-1 text-3xl font-extrabold text-emerald-600">{closed.length}</p>
+                  <p className="mt-1 text-xs text-slate-500">Conversão de {conversionRate}% do funil</p>
+                </CardContent>
+              </Card>
+              <Card className="border-t-4 border-t-blue-600 shadow-sm">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-slate-500">Valor total dos leads</p>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-600"><TrendingUp className="h-5 w-5" /></span>
+                  </div>
+                  <p className="mt-1 text-2xl font-extrabold sm:text-3xl">{brl(totalValue)}</p>
+                  <p className="mt-1 text-xs text-slate-500">Ticket médio: {brl(avgTicket)}</p>
+                </CardContent>
+              </Card>
+              <Card className="border-t-4 border-t-amber-500 shadow-sm">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-slate-500">Valor fechado</p>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-600"><DollarSign className="h-5 w-5" /></span>
+                  </div>
+                  <p className="mt-1 text-2xl font-extrabold text-emerald-600 sm:text-3xl">{brl(closedValue)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{totalValue > 0 ? `${Math.round((closedValue / totalValue) * 100)}% do valor do funil` : "Nada fechado ainda"}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-3">
+              {/* Leads por etapa — barras */}
+              <Card className="shadow-sm lg:col-span-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <div>
+                    <CardTitle>Leads por etapa</CardTitle>
+                    <CardDescription>Onde cada lead está no funil, em tempo real.</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setTab("funil")}>Ver funil <ArrowRight className="h-4 w-4" /></Button>
+                </CardHeader>
+                <CardContent>
+                  {totalLeads === 0 ? (
+                    <div className="rounded-xl border border-dashed bg-slate-50 p-6 text-center">
+                      <Target className="mx-auto h-8 w-8 text-emerald-600" />
+                      <p className="mt-3 font-semibold">Nenhum lead ainda</p>
+                      <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                        Cadastre o primeiro lead com nome, WhatsApp e valor — a Eva já começa a atender e qualificar.
+                      </p>
+                      <Button className="mt-4 bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("funil")}>
+                        <Plus className="h-4 w-4" /> Cadastrar primeiro lead
+                      </Button>
+                    </div>
+                  ) : (
+                    <ul className="space-y-3">
+                      {STAGES.map((s) => {
+                        const n = leads.filter((l) => l.stage === s.id).length;
+                        const pct = Math.round((n / totalLeads) * 100);
+                        const stageValue = leads.filter((l) => l.stage === s.id).reduce((sum, l) => sum + (l.value || 0), 0);
+                        return (
+                          <li key={s.id}>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium">{s.label}</span>
+                              <span className="text-slate-500">{n} lead{n === 1 ? "" : "s"} · {pct}% · {brl(stageValue)}</span>
+                            </div>
+                            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                              <div className={`h-full rounded-full ${stageColors[s.id] ?? "bg-slate-400"}`} style={{ width: `${pct}%` }} />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Próximos passos + leads quentes */}
+              <div className="space-y-4">
+                <Card className="shadow-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Próximos passos</CardTitle>
+                    <CardDescription>Para deixar o sistema vendendo.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2">
+                      {steps.map((st) => (
+                        <li key={st.label}>
+                          <button onClick={() => setTab(st.tab)} className="flex w-full items-center gap-2 rounded-lg border p-2.5 text-left text-sm hover:bg-slate-50">
+                            {st.done ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <Clock className="h-5 w-5 shrink-0 text-slate-400" />}
+                            <span className={st.done ? "text-slate-500 line-through" : "font-medium"}>{st.label}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => setTab("integracoes")}>
+                      <Plug className="h-4 w-4" /> Conectar WhatsApp
+                    </Button>
+                  </CardContent>
+                </Card>
+                <Card className="shadow-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Leads mais quentes</CardTitle>
+                    <CardDescription>Maior pontuação da Eva (0–100).</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {topLeads.length === 0 ? (
+                      <p className="text-sm text-slate-500">Sem leads para mostrar. Quando a Eva qualificar, os mais quentes aparecem aqui.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {topLeads.map((l) => (
+                          <li key={l.id} className="flex items-center justify-between gap-2 rounded-lg border p-2.5 text-sm">
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">{l.name}</p>
+                              <p className="text-xs text-slate-500">{stageLabel(l.stage)} · {brl(l.value || 0)}</p>
+                            </div>
+                            <Badge variant={l.score >= 70 ? "default" : "outline"} className="shrink-0">Score {l.score}</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="funil" className="mt-4">
