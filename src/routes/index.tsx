@@ -44,7 +44,7 @@ import {
   disconnectProvider,
   listIntegrations,
 } from "@/lib/integrations.functions";
-import { createCompanyUser, createClientCompany, listClientCompanies, markInvoicePaid } from "@/lib/admin.functions";
+import { createCompanyUser, createClientCompany, listClientCompanies, markInvoicePaid, setCompanyStatus, type CompanyStatusOption } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -166,10 +166,18 @@ function projectUrl(p: string | null | undefined): string | null {
 }
 
 function companyStatusLabel(s: string): string {
-  if (s === "bloqueada") return "Bloqueada";
+  if (s === "bloqueada") return "Bloqueado";
+  if (s === "cancelada") return "Cancelado";
   if (s === "trial") return "Teste grátis";
-  if (s === "ativa" || s === "active") return "Ativa";
+  if (s === "ativa" || s === "active") return "Ativado";
   return s;
+}
+
+/* Valor do seletor Ativado/Cancelado/Bloqueado a partir do status gravado. */
+function companyStatusOption(s: string): CompanyStatusOption {
+  if (s === "bloqueada") return "bloqueado";
+  if (s === "cancelada") return "cancelado";
+  return "ativado";
 }
 
 function userRoleLabel(r: string): string {
@@ -693,6 +701,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -886,6 +895,30 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
       await loadCompanies();
     } catch (e2) {
       setError(`Não foi possível marcar como paga: ${errText(e2)}`);
+    }
+  }
+
+  async function changeCompanyStatus(company: CompanyRow, status: CompanyStatusOption) {
+    if (companyStatusOption(company.status) === status) return;
+    const label = status === "ativado" ? "Ativado" : status === "cancelado" ? "Cancelado" : "Bloqueado";
+    const effect = status === "ativado"
+      ? "Os usuários dela voltam a acessar os sistemas Sennx."
+      : "Os usuários dela perdem o acesso aos sistemas Sennx até você ativar de novo.";
+    if (!window.confirm(`Mudar a empresa “${company.name}” para ${label}? ${effect}`)) return;
+    setError(null);
+    setStatusBusyId(company.id);
+    try {
+      const r = await setCompanyStatus({ data: { company_id: company.id, status } });
+      if (!r.ok) {
+        setError(`Não foi possível mudar o status: ${r.error ?? "erro desconhecido"}`);
+        return;
+      }
+      setNotice(`Empresa ${company.name}: ${label}. ${effect}`);
+      await loadCompanies();
+    } catch (e2) {
+      setError(`Não foi possível mudar o status: ${errText(e2)}`);
+    } finally {
+      setStatusBusyId(null);
     }
   }
 
@@ -1978,7 +2011,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         </Badge>
                       ))}
                       <Badge variant="outline" className="bg-white px-3 py-1.5">
-                        Ativas: {companies.filter((c) => c.status !== "bloqueada").length} · Bloqueadas: {companies.filter((c) => c.status === "bloqueada").length}
+                        Ativados: {companies.filter((c) => companyStatusOption(c.status) === "ativado").length} · Cancelados: {companies.filter((c) => c.status === "cancelada").length} · Bloqueados: {companies.filter((c) => c.status === "bloqueada").length}
                       </Badge>
                     </div>
                   )}
@@ -1993,7 +2026,8 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                             <th className="px-4 py-3 font-semibold">Sistema</th>
                             <th className="px-4 py-3 font-semibold">Responsável / contato</th>
                             <th className="px-4 py-3 font-semibold">Mensalidade</th>
-                            <th className="px-4 py-3 font-semibold">Fatura / status</th>
+                            <th className="px-4 py-3 font-semibold">Status da empresa</th>
+                            <th className="px-4 py-3 font-semibold">Fatura</th>
                             <th className="px-4 py-3 font-semibold">Usuários</th>
                           </tr>
                         </thead>
@@ -2005,7 +2039,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                               <tr key={c.id} className="border-t border-slate-100 align-top hover:bg-teal-50/40">
                                 <td className="px-4 py-3">
                                   <span className="flex items-center gap-2 font-semibold text-slate-900">
-                                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />
+                                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "cancelada" ? "bg-slate-400" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />
                                     {c.name}
                                   </span>
                                 </td>
@@ -2030,9 +2064,26 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                                   {c.monthly_cents ? `${brl(c.monthly_cents / 100)}/mês` : "A definir"}
                                 </td>
                                 <td className="px-4 py-3">
-                                  <Badge variant="outline" className={c.status === "bloqueada" ? "border-red-200 bg-red-50 text-red-700" : c.status === "trial" ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>
+                                  <Badge variant="outline" className={c.status === "bloqueada" ? "border-red-200 bg-red-50 text-red-700" : c.status === "cancelada" ? "border-slate-300 bg-slate-100 text-slate-600" : c.status === "trial" ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>
                                     {companyStatusLabel(c.status)}
                                   </Badge>
+                                  <Select
+                                    value={companyStatusOption(c.status)}
+                                    onValueChange={(v) => void changeCompanyStatus(c, v as CompanyStatusOption)}
+                                    disabled={statusBusyId === c.id}
+                                  >
+                                    <SelectTrigger className="mt-2 w-[150px]" aria-label={`Status da empresa ${c.name}`}>
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="ativado">✅ Ativado</SelectItem>
+                                      <SelectItem value="cancelado">🚫 Cancelado</SelectItem>
+                                      <SelectItem value="bloqueado">🔒 Bloqueado</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  {statusBusyId === c.id && <span className="mt-1 block text-xs text-slate-400">Salvando…</span>}
+                                </td>
+                                <td className="px-4 py-3">
                                   {c.latest_invoice ? (
                                     <span className="mt-1.5 block text-xs text-slate-500">
                                       Fatura {c.latest_invoice.reference_month}: {brl(c.latest_invoice.amount_cents / 100)} · {c.latest_invoice.status} · vence {c.latest_invoice.due_date.split("-").reverse().join("/")}
@@ -2233,12 +2284,15 @@ function Index() {
     setView("site");
   }
 
-  if (view === "app" && tenant && tenant.companyStatus === "bloqueada" && !tenant.isSuperAdmin) {
+  if (view === "app" && tenant && (tenant.companyStatus === "bloqueada" || tenant.companyStatus === "cancelada") && !tenant.isSuperAdmin) {
+    const cancelled = tenant.companyStatus === "cancelada";
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="text-xl font-bold">Acesso bloqueado</h1>
+        <h1 className="text-xl font-bold">{cancelled ? "Acesso cancelado" : "Acesso bloqueado"}</h1>
         <p className="text-sm text-slate-600">
-          A mensalidade da sua empresa está vencida há mais de 7 dias. Fale com a Sennx Evolutia para regularizar e reativar o acesso.
+          {cancelled
+            ? "O acesso da sua empresa foi cancelado. Fale com a Sennx Evolutia para reativar."
+            : "O acesso da sua empresa está bloqueado. Fale com a Sennx Evolutia para regularizar e reativar o acesso."}
         </p>
         <Button variant="outline" onClick={() => void handleLogout()}>Sair</Button>
       </main>

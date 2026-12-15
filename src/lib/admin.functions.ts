@@ -61,6 +61,14 @@ export async function listClientCompanies(): Promise<unknown[]> {
   return r.companies ?? [];
 }
 
+export type CompanyStatusOption = "ativado" | "cancelado" | "bloqueado";
+
+export async function setCompanyStatus(opts: {
+  data: { company_id: string; status: CompanyStatusOption };
+}): Promise<{ ok: boolean; error: string | null; company?: Company | null; users_affected?: number }> {
+  return callAdmin({ action: "set_company_status", ...opts.data });
+}
+
 export async function markInvoicePaid(opts: {
   data: { invoice_id: string };
 }): Promise<{ ok: boolean; error: string | null }> {
