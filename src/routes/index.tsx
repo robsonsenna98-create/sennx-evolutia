@@ -41,7 +41,7 @@ import {
   disconnectProvider,
   listIntegrations,
 } from "@/lib/integrations.functions";
-import { createCompanyUser } from "@/lib/admin.functions";
+import { createCompanyUser, createClientCompany, listClientCompanies, markInvoicePaid } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +74,7 @@ interface Tenant {
   planName: string | null;
   isSuperAdmin: boolean;
   isCompanyAdmin: boolean;
+  companyStatus: string | null;
 }
 
 interface Lead {
@@ -124,7 +125,18 @@ interface CompanyRow {
   id: string;
   name: string;
   status: string;
+  project?: string | null;
+  responsible?: string | null;
+  contact?: string | null;
+  monthly_cents?: number | null;
+  latest_invoice?: { id: string; amount_cents: number; due_date: string; reference_month: string; status: string } | null;
 }
+
+const PROJECT_LABELS: Record<string, string> = {
+  mobilidade: "Sennx Mobilidade",
+  "crm-fs-intimos": "CRM FS Íntimos",
+  "maria-sdr-ia": "Maria SDR IA",
+};
 
 function errText(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -607,6 +619,11 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   const [admName, setAdmName] = useState("");
   const [admCompany, setAdmCompany] = useState("");
   const [admRole, setAdmRole] = useState("agent");
+  const [coName, setCoName] = useState("");
+  const [coResponsible, setCoResponsible] = useState("");
+  const [coContact, setCoContact] = useState("");
+  const [coProject, setCoProject] = useState("mobilidade");
+  const [coMonthly, setCoMonthly] = useState("");
 
   const companyId = tenant.companyId;
 
@@ -702,11 +719,52 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
   async function loadCompanies() {
     try {
-      const { data, error: err } = await supabase.from("companies").select("id, name, status").order("name");
-      if (err) throw err;
+      const data = await listClientCompanies();
       setCompanies((data ?? []) as CompanyRow[]);
     } catch (e) {
       setError(`Não foi possível listar as empresas: ${errText(e)}`);
+    }
+  }
+
+  async function createCompany(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const monthly = Math.round((Number(coMonthly.replace(",", ".")) || 0) * 100);
+      const r = await createClientCompany({
+        data: {
+          name: coName.trim(),
+          responsible: coResponsible.trim(),
+          contact: coContact.trim(),
+          project: coProject as "mobilidade" | "crm-fs-intimos" | "maria-sdr-ia",
+          monthly_cents: monthly,
+        },
+      });
+      if (!r.ok) {
+        setError(`Não foi possível criar a empresa: ${r.error ?? "erro desconhecido"}`);
+        return;
+      }
+      setNotice(`Empresa ${coName.trim()} criada e vinculada ao projeto ${PROJECT_LABELS[coProject]}. Agora crie o usuário de acesso dela abaixo.`);
+      if (r.company) setAdmCompany(r.company.id);
+      setCoName(""); setCoResponsible(""); setCoContact(""); setCoMonthly("");
+      await loadCompanies();
+    } catch (e2) {
+      setError(`Não foi possível criar a empresa: ${errText(e2)}`);
+    }
+  }
+
+  async function markPaid(invoiceId: string) {
+    setError(null);
+    try {
+      const r = await markInvoicePaid({ data: { invoice_id: invoiceId } });
+      if (!r.ok) {
+        setError(`Não foi possível marcar como paga: ${r.error ?? "erro desconhecido"}`);
+        return;
+      }
+      setNotice("Fatura marcada como paga, empresa reativada e próxima fatura mensal gerada.");
+      await loadCompanies();
+    } catch (e2) {
+      setError(`Não foi possível marcar como paga: ${errText(e2)}`);
     }
   }
 
@@ -1632,6 +1690,33 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
               </div>
               <Card className="mb-4 shadow-sm">
                 <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Criar empresa cliente</CardTitle>
+                  <CardDescription>
+                    Cadastre a empresa, vincule o projeto e defina a mensalidade. A primeira fatura vence em 30 dias; sem pagar, o acesso bloqueia 7 dias após o vencimento.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={createCompany} className="grid gap-3 sm:grid-cols-2">
+                    <div><Label>Nome da empresa *</Label><Input value={coName} onChange={(e) => setCoName(e.target.value)} placeholder="Ex.: Central de Corridas Marataízes" required /></div>
+                    <div><Label>Projeto *</Label><Select value={coProject} onValueChange={setCoProject}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="mobilidade">Sennx Mobilidade</SelectItem>
+                        <SelectItem value="crm-fs-intimos">CRM FS Íntimos</SelectItem>
+                        <SelectItem value="maria-sdr-ia">Maria SDR IA</SelectItem>
+                      </SelectContent>
+                    </Select></div>
+                    <div><Label>Responsável *</Label><Input value={coResponsible} onChange={(e) => setCoResponsible(e.target.value)} placeholder="Nome do responsável" required /></div>
+                    <div><Label>Contato (WhatsApp/e-mail) *</Label><Input value={coContact} onChange={(e) => setCoContact(e.target.value)} placeholder="(28) 99999-9999" required /></div>
+                    <div><Label>Mensalidade (R$)</Label><Input value={coMonthly} onChange={(e) => setCoMonthly(e.target.value)} placeholder="Ex.: 197,00" inputMode="decimal" /></div>
+                    <div className="flex items-end"><Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">
+                      Criar empresa
+                    </Button></div>
+                  </form>
+                </CardContent>
+              </Card>
+              <Card className="mb-4 shadow-sm">
+                <CardHeader className="pb-2">
                   <CardTitle className="text-base">Criar usuário de empresa</CardTitle>
                   <CardDescription>
                     Passo 1: escolha a empresa e o cargo. Passo 2: preencha nome, e-mail e senha. O usuário já nasce com acesso só àquela empresa.
@@ -1668,13 +1753,27 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 <CardHeader className="pb-2"><CardTitle className="text-base">Empresas cadastradas ({companies.length})</CardTitle><CardDescription>Todas as empresas clientes do sistema.</CardDescription></CardHeader>
                 <CardContent>
                   {companies.length === 0 ? (
-                    <EmptyState icon={ShieldCheck} title="Nenhuma empresa cadastrada" desc="As empresas aparecem aqui quando o primeiro usuário cria a conta — o sistema cria a empresa dele automaticamente." />
+                    <EmptyState icon={ShieldCheck} title="Nenhuma empresa cadastrada" desc="Use o formulário Criar empresa cliente acima para cadastrar a primeira empresa." />
                   ) : (
                     <ul className="space-y-2 text-sm">
                       {companies.map((c) => (
-                        <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
-                          <span className="flex items-center gap-2 font-medium"><span className={`h-2.5 w-2.5 rounded-full ${c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />{c.name}</span>
-                          <Badge variant="outline">{c.status}</Badge>
+                        <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                          <span>
+                            <span className="flex items-center gap-2 font-medium"><span className={`h-2.5 w-2.5 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />{c.name}</span>
+                            <span className="mt-1 block text-xs text-slate-500">
+                              {c.project ? PROJECT_LABELS[c.project] ?? c.project : "Sem projeto vinculado"}
+                              {c.responsible ? ` · ${c.responsible}` : ""}
+                              {c.contact ? ` · ${c.contact}` : ""}
+                              {c.monthly_cents ? ` · ${brl(c.monthly_cents / 100)}/mês` : ""}
+                              {c.latest_invoice ? ` · Fatura ${c.latest_invoice.reference_month}: ${brl(c.latest_invoice.amount_cents / 100)} (${c.latest_invoice.status}, vence ${c.latest_invoice.due_date.split("-").reverse().join("/")})` : ""}
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-2">
+                            <Badge variant="outline">{c.status}</Badge>
+                            {c.latest_invoice?.status === "pendente" && (
+                              <Button size="sm" variant="outline" onClick={() => void markPaid(c.latest_invoice!.id)}>Marcar fatura paga</Button>
+                            )}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -1767,7 +1866,7 @@ function Index() {
     const p = profile as unknown as {
       full_name?: string | null;
       company_id?: string | null;
-      companies?: { name?: string; plans?: { name?: string } } | null;
+      companies?: { name?: string; status?: string; plans?: { name?: string } } | null;
     } | null;
     const r = ((roles ?? []) as { role: string }[]).map((x) => x.role);
     return {
@@ -1779,6 +1878,7 @@ function Index() {
       planName: p?.companies?.plans?.name ?? null,
       isSuperAdmin: r.includes("super_admin"),
       isCompanyAdmin: r.includes("company_admin") || r.includes("super_admin"),
+      companyStatus: p?.companies?.status ?? null,
     };
   }
 
@@ -1837,6 +1937,18 @@ function Index() {
     }
     setTenant(null);
     setView("site");
+  }
+
+  if (view === "app" && tenant && tenant.companyStatus === "bloqueada" && !tenant.isSuperAdmin) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-bold">Acesso bloqueado</h1>
+        <p className="text-sm text-slate-600">
+          A mensalidade da sua empresa está vencida há mais de 7 dias. Fale com a Sennx Evolutia para regularizar e reativar o acesso.
+        </p>
+        <Button variant="outline" onClick={() => void handleLogout()}>Sair</Button>
+      </main>
+    );
   }
 
   if (view === "app" && tenant) {
