@@ -466,6 +466,11 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
 /* LOGIN                                                               */
 /* ------------------------------------------------------------------ */
 
+/* Link de recuperação de senha chega com type=recovery no hash; o Supabase
+   cria a sessão a partir dele, então mostramos "definir nova senha". */
+const HASH_INICIAL = typeof window !== "undefined" ? window.location.hash : "";
+const VEIO_DE_RECUPERACAO = HASH_INICIAL.includes("type=recovery");
+
 function LoginView({
   envMissing,
   onBack,
@@ -477,10 +482,57 @@ function LoginView({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmacao, setConfirmacao] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
+  const [recuperandoSenha, setRecuperandoSenha] = useState(VEIO_DE_RECUPERACAO);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    !VEIO_DE_RECUPERACAO && HASH_INICIAL.includes("error")
+      ? 'O link usado expirou ou já foi utilizado. Peça um novo em "Esqueci minha senha".'
+      : null,
+  );
   const [info, setInfo] = useState<string | null>(null);
+
+  async function esqueciSenha() {
+    const alvo = email.trim().toLowerCase();
+    if (!alvo) {
+      setError('Digite o seu e-mail acima e clique em "Esqueci minha senha".');
+      return;
+    }
+    setLoading(true); setError(null); setInfo(null);
+    try {
+      const { error: err } = await supabase.auth.resetPasswordForEmail(alvo, {
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
+      });
+      if (err) throw err;
+      setInfo("Se este e-mail tiver conta, enviamos um link para definir uma nova senha. Confira a caixa de entrada (e o spam).");
+    } catch (e2) {
+      const msg = errText(e2);
+      setError(/rate|too many/i.test(msg)
+        ? "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+        : `Não foi possível enviar o link: ${msg}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function salvarNovaSenha(e: FormEvent) {
+    e.preventDefault();
+    setError(null); setInfo(null);
+    if (password.length < 8) { setError("A nova senha precisa de pelo menos 8 caracteres."); return; }
+    if (password !== confirmacao) { setError("As senhas não conferem."); return; }
+    setLoading(true);
+    try {
+      const { error: err } = await supabase.auth.updateUser({ password });
+      if (err) throw err;
+      setRecuperandoSenha(false);
+      onLoggedIn();
+    } catch (e2) {
+      setError(`Não foi possível salvar a nova senha: ${errText(e2)}`);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -525,9 +577,11 @@ function LoginView({
           </span>
           <CardTitle className="mt-3 text-2xl">Sennx Evolutia</CardTitle>
           <CardDescription>
-            {isSignUp
-              ? "Crie sua conta para o primeiro acesso ao sistema."
-              : "Entre com seu e-mail e senha para acessar o sistema."}
+            {recuperandoSenha
+              ? "Você chegou pelo link de recuperação. Defina a nova senha da sua conta Sennx."
+              : isSignUp
+                ? "Crie sua conta para o primeiro acesso ao sistema."
+                : "Entre com seu e-mail e senha para acessar o sistema."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -544,15 +598,23 @@ function LoginView({
               </Button>
             </div>
           ) : (
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={recuperandoSenha ? salvarNovaSenha : submit} className="space-y-4">
+              {!recuperandoSenha && (
+                <div>
+                  <Label htmlFor="login-email">E-mail</Label>
+                  <Input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@empresa.com" />
+                </div>
+              )}
               <div>
-                <Label htmlFor="login-email">E-mail</Label>
-                <Input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@empresa.com" />
+                <Label htmlFor="login-senha">{recuperandoSenha ? "Nova senha" : "Senha"}</Label>
+                <Input id="login-senha" type="password" autoComplete={isSignUp || recuperandoSenha ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Sua senha" />
               </div>
-              <div>
-                <Label htmlFor="login-senha">Senha</Label>
-                <Input id="login-senha" type="password" autoComplete={isSignUp ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Sua senha" />
-              </div>
+              {recuperandoSenha && (
+                <div>
+                  <Label htmlFor="login-confirmar-senha">Confirmar nova senha</Label>
+                  <Input id="login-confirmar-senha" type="password" autoComplete="new-password" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} placeholder="Repita a nova senha" />
+                </div>
+              )}
               {error && (
                 <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
               )}
@@ -561,12 +623,19 @@ function LoginView({
               )}
               <Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {isSignUp ? "Criar conta" : "Entrar no sistema"}
+                {recuperandoSenha ? "Salvar nova senha e entrar" : isSignUp ? "Criar conta" : "Entrar no sistema"}
               </Button>
-              <div className="flex items-center justify-between text-sm">
-                <button type="button" className="text-emerald-700 hover:underline" onClick={() => { setIsSignUp(!isSignUp); setError(null); setInfo(null); }}>
-                  {isSignUp ? "Já tenho conta — entrar" : "Primeiro acesso — criar conta"}
+              {!recuperandoSenha && (
+                <button type="button" className="w-full py-1 text-sm font-medium text-emerald-700 hover:underline disabled:opacity-60" disabled={loading} onClick={() => void esqueciSenha()}>
+                  Esqueci minha senha
                 </button>
+              )}
+              <div className="flex items-center justify-between text-sm">
+                {!recuperandoSenha && (
+                  <button type="button" className="text-emerald-700 hover:underline" onClick={() => { setIsSignUp(!isSignUp); setError(null); setInfo(null); }}>
+                    {isSignUp ? "Já tenho conta — entrar" : "Primeiro acesso — criar conta"}
+                  </button>
+                )}
                 <button type="button" className="text-slate-500 hover:underline" onClick={onBack}>
                   Voltar ao site
                 </button>
@@ -2104,6 +2173,12 @@ function Index() {
   // Só no cliente, após montar: verifica se já há sessão ativa.
   useEffect(() => {
     if (!mounted) return;
+    // Chegou pelo link de recuperação (ou link expirado): vai ao login,
+    // onde a tela de definir nova senha / o aviso de link expirado aparece.
+    if (VEIO_DE_RECUPERACAO || HASH_INICIAL.includes("error")) {
+      setView("login");
+      return;
+    }
     let cancelled = false;
     (async () => {
       setChecking(true);
