@@ -28,6 +28,9 @@ import {
   Lightbulb,
   PhoneCall,
   BotMessageSquare,
+  ExternalLink,
+  Car,
+  LayoutDashboard,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -1696,6 +1699,39 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 <Badge variant="outline" className="bg-white px-3 py-1.5">{companies.length} empresa(s) cadastrada(s)</Badge>
                 <Badge variant="outline" className="bg-white px-3 py-1.5">{tenant.companyName ?? "Sua empresa"} · Plano {tenant.planName ?? "—"}</Badge>
               </div>
+              <Card className="mb-4 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Acesso aos sistemas Sennx</CardTitle>
+                  <CardDescription>Abra cada sistema em uma nova aba para administrar ou passar o acesso à empresa cliente.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {[
+                      { nome: "Sennx Mobilidade", desc: "Central de corridas e Eva no WhatsApp", url: "https://sennx-mobilidade.vercel.app", Icon: Car },
+                      { nome: "Sennx CRM", desc: "Produtos, estoque e Eva integrada", url: "https://sennx-crm.vercel.app", Icon: LayoutDashboard },
+                      { nome: "Sennx SDR IA", desc: "Eva vendendo e qualificando no WhatsApp", url: "https://sennx-sdr-ia.vercel.app", Icon: BotMessageSquare },
+                    ].map(({ nome, desc, url, Icon }) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-blue-50 p-4 transition hover:border-teal-400 hover:shadow-md"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-blue-600 text-white">
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <ExternalLink className="h-4 w-4 text-teal-600 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </div>
+                        <p className="mt-3 font-semibold text-slate-900">{nome}</p>
+                        <p className="mt-1 text-sm text-slate-600">{desc}</p>
+                        <p className="mt-2 break-all text-xs font-medium text-teal-700">{url.replace("https://", "")}</p>
+                      </a>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
               <Card className="mb-4 shadow-sm">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">Criar empresa cliente</CardTitle>
