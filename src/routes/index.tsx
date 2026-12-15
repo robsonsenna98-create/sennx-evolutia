@@ -134,13 +134,14 @@ interface CompanyRow {
 
 const PROJECT_LABELS: Record<string, string> = {
   mobilidade: "Sennx Mobilidade",
-  "crm-fs-intimos": "CRM FS Íntimos",
+  "sennx-crm": "Sennx CRM",
   "sennx-sdr-ia": "Sennx SDR IA",
 };
 
-/* Registros antigos do projeto SDR exibem o nome novo. */
+/* Registros antigos dos projetos CRM e SDR exibem o nome novo. */
 function projectLabel(p: string): string {
   if (PROJECT_LABELS[p]) return PROJECT_LABELS[p];
+  if (p.includes("crm")) return PROJECT_LABELS["sennx-crm"];
   if (p.includes("sdr")) return PROJECT_LABELS["sennx-sdr-ia"];
   return p;
 }
@@ -743,7 +744,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
           name: coName.trim(),
           responsible: coResponsible.trim(),
           contact: coContact.trim(),
-          project: coProject as "mobilidade" | "crm-fs-intimos" | "sennx-sdr-ia",
+          project: coProject as "mobilidade" | "sennx-crm" | "sennx-sdr-ia",
           monthly_cents: monthly,
         },
       });
@@ -1709,7 +1710,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="mobilidade">Sennx Mobilidade</SelectItem>
-                        <SelectItem value="crm-fs-intimos">CRM FS Íntimos</SelectItem>
+                        <SelectItem value="sennx-crm">Sennx CRM</SelectItem>
                         <SelectItem value="sennx-sdr-ia">Sennx SDR IA</SelectItem>
                       </SelectContent>
                     </Select></div>

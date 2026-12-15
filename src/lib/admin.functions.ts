@@ -29,19 +29,21 @@ export const createCompanyUser = createServerFn({ method: "POST" })
   });
 
 /* ------------------------------------------------------------------ */
-/* Empresas clientes (Mobilidade / CRM FS Íntimos / Sennx SDR IA)      */
+/* Empresas clientes (Sennx Mobilidade / Sennx CRM / Sennx SDR IA)   */
 /* Reaproveita companies + invoices; projeto/responsável/contato e     */
 /* mensalidade ficam em integrations (provider "sennx_project").       */
 /* Bloqueio: fatura pendente vencida há mais de 7 dias => bloqueada.  */
 /* ------------------------------------------------------------------ */
 
-export const SENNX_PROJECTS = ["mobilidade", "crm-fs-intimos", "sennx-sdr-ia"] as const;
+export const SENNX_PROJECTS = ["mobilidade", "sennx-crm", "sennx-sdr-ia"] as const;
 
-/* Compatibilidade de leitura: registros antigos do projeto SDR (id
-   anterior) são exibidos como Sennx SDR IA, sem mostrar o nome antigo. */
+/* Compatibilidade de leitura: registros antigos dos projetos CRM e SDR
+   (ids anteriores) são exibidos como Sennx CRM e Sennx SDR IA, sem
+   mostrar o nome antigo. */
 function normalizeProject(p: unknown): string | null {
   if (typeof p !== "string" || !p) return null;
   if ((SENNX_PROJECTS as readonly string[]).includes(p)) return p;
+  if (p.includes("crm")) return "sennx-crm";
   if (p.includes("sdr")) return "sennx-sdr-ia";
   return p;
 }
