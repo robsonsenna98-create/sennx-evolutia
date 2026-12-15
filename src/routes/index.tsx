@@ -134,6 +134,7 @@ interface CompanyRow {
   contact?: string | null;
   monthly_cents?: number | null;
   latest_invoice?: { id: string; amount_cents: number; due_date: string; reference_month: string; status: string } | null;
+  users?: { id: string; name: string | null; email: string | null; role: string }[];
 }
 
 const PROJECT_LABELS: Record<string, string> = {
@@ -148,6 +149,33 @@ function projectLabel(p: string): string {
   if (p.includes("crm")) return "Sennx CRM";
   if (p.includes("sdr")) return "Sennx SDR IA";
   return p;
+}
+
+const PROJECT_URLS: Record<string, string> = {
+  mobilidade: "https://sennx-mobilidade.vercel.app",
+  "sennx-crm": "https://sennx-crm.vercel.app",
+  "sennx-sdr-ia": "https://sennx-sdr-ia.vercel.app",
+};
+
+function projectUrl(p: string | null | undefined): string | null {
+  if (!p) return null;
+  if (PROJECT_URLS[p]) return PROJECT_URLS[p];
+  if (p.includes("crm")) return PROJECT_URLS["sennx-crm"] ?? null;
+  if (p.includes("sdr")) return PROJECT_URLS["sennx-sdr-ia"] ?? null;
+  return null;
+}
+
+function companyStatusLabel(s: string): string {
+  if (s === "bloqueada") return "Bloqueada";
+  if (s === "trial") return "Teste grátis";
+  if (s === "ativa" || s === "active") return "Ativa";
+  return s;
+}
+
+function userRoleLabel(r: string): string {
+  if (r === "super_admin") return "Equipe Sennx";
+  if (r === "company_admin") return "Admin da empresa";
+  return "Agente";
 }
 
 function errText(e: unknown): string {
@@ -1868,33 +1896,106 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 </CardContent>
               </Card>
               <Card className="shadow-sm">
-                <CardHeader className="pb-2"><CardTitle className="text-base">Empresas cadastradas ({companies.length})</CardTitle><CardDescription>Todas as empresas clientes do sistema.</CardDescription></CardHeader>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Empresas cadastradas ({companies.length})</CardTitle>
+                  <CardDescription>Cada empresa cliente e qual sistema Sennx ela usa, com responsável, mensalidade, fatura, status e usuários de acesso.</CardDescription>
+                </CardHeader>
                 <CardContent>
+                  {companies.length > 0 && (
+                    <div className="mb-4 flex flex-wrap gap-2 text-sm">
+                      {Object.entries(PROJECT_LABELS).map(([key, label]) => (
+                        <Badge key={key} variant="outline" className="bg-teal-50 px-3 py-1.5 text-teal-800">
+                          {label}: {companies.filter((c) => c.project && projectLabel(c.project) === label).length}
+                        </Badge>
+                      ))}
+                      <Badge variant="outline" className="bg-white px-3 py-1.5">
+                        Ativas: {companies.filter((c) => c.status !== "bloqueada").length} · Bloqueadas: {companies.filter((c) => c.status === "bloqueada").length}
+                      </Badge>
+                    </div>
+                  )}
                   {companies.length === 0 ? (
                     <EmptyState icon={ShieldCheck} title="Nenhuma empresa cadastrada" desc="Use o formulário Criar empresa cliente acima para cadastrar a primeira empresa." />
                   ) : (
-                    <ul className="space-y-2 text-sm">
-                      {companies.map((c) => (
-                        <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-                          <span>
-                            <span className="flex items-center gap-2 font-medium"><span className={`h-2.5 w-2.5 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />{c.name}</span>
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {c.project ? projectLabel(c.project) : "Sem projeto vinculado"}
-                              {c.responsible ? ` · ${c.responsible}` : ""}
-                              {c.contact ? ` · ${c.contact}` : ""}
-                              {c.monthly_cents ? ` · ${brl(c.monthly_cents / 100)}/mês` : ""}
-                              {c.latest_invoice ? ` · Fatura ${c.latest_invoice.reference_month}: ${brl(c.latest_invoice.amount_cents / 100)} (${c.latest_invoice.status}, vence ${c.latest_invoice.due_date.split("-").reverse().join("/")})` : ""}
-                            </span>
-                          </span>
-                          <span className="flex items-center gap-2">
-                            <Badge variant="outline">{c.status}</Badge>
-                            {c.latest_invoice?.status === "pendente" && (
-                              <Button size="sm" variant="outline" onClick={() => void markPaid(c.latest_invoice!.id)}>Marcar fatura paga</Button>
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                      <table className="w-full min-w-[820px] text-left text-sm">
+                        <thead>
+                          <tr className="bg-gradient-to-r from-teal-50 to-blue-50 text-xs uppercase tracking-wide text-slate-600">
+                            <th className="px-4 py-3 font-semibold">Empresa</th>
+                            <th className="px-4 py-3 font-semibold">Sistema</th>
+                            <th className="px-4 py-3 font-semibold">Responsável / contato</th>
+                            <th className="px-4 py-3 font-semibold">Mensalidade</th>
+                            <th className="px-4 py-3 font-semibold">Fatura / status</th>
+                            <th className="px-4 py-3 font-semibold">Usuários</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {companies.map((c) => {
+                            const url = projectUrl(c.project);
+                            const users = c.users ?? [];
+                            return (
+                              <tr key={c.id} className="border-t border-slate-100 align-top hover:bg-teal-50/40">
+                                <td className="px-4 py-3">
+                                  <span className="flex items-center gap-2 font-semibold text-slate-900">
+                                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />
+                                    {c.name}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {c.project ? (
+                                    url ? (
+                                      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline">
+                                        {projectLabel(c.project)} <ExternalLink className="h-3.5 w-3.5" />
+                                      </a>
+                                    ) : (
+                                      <span className="font-medium text-teal-700">{projectLabel(c.project)}</span>
+                                    )
+                                  ) : (
+                                    <span className="text-slate-400">Sem sistema vinculado</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-slate-600">
+                                  <span className="block font-medium text-slate-800">{c.responsible ?? "—"}</span>
+                                  <span className="block text-xs">{c.contact ?? ""}</span>
+                                </td>
+                                <td className="px-4 py-3 font-medium text-slate-800">
+                                  {c.monthly_cents ? `${brl(c.monthly_cents / 100)}/mês` : "A definir"}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge variant="outline" className={c.status === "bloqueada" ? "border-red-200 bg-red-50 text-red-700" : c.status === "trial" ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>
+                                    {companyStatusLabel(c.status)}
+                                  </Badge>
+                                  {c.latest_invoice ? (
+                                    <span className="mt-1.5 block text-xs text-slate-500">
+                                      Fatura {c.latest_invoice.reference_month}: {brl(c.latest_invoice.amount_cents / 100)} · {c.latest_invoice.status} · vence {c.latest_invoice.due_date.split("-").reverse().join("/")}
+                                    </span>
+                                  ) : (
+                                    <span className="mt-1.5 block text-xs text-slate-400">Sem fatura</span>
+                                  )}
+                                  {c.latest_invoice?.status === "pendente" && (
+                                    <Button size="sm" variant="outline" className="mt-2" onClick={() => void markPaid(c.latest_invoice!.id)}>Marcar fatura paga</Button>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-slate-600">
+                                  {users.length === 0 ? (
+                                    <span className="text-slate-400">Nenhum usuário — crie no formulário acima</span>
+                                  ) : (
+                                    <ul className="space-y-1">
+                                      {users.map((u) => (
+                                        <li key={u.id} className="text-xs">
+                                          <span className="font-medium text-slate-800">{u.name ?? u.email ?? "Usuário"}</span>
+                                          {u.email && u.name ? <span className="block text-slate-500">{u.email}</span> : null}
+                                          <span className="text-slate-400">{userRoleLabel(u.role)}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </CardContent>
               </Card>
