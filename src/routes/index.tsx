@@ -180,11 +180,11 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
+    <div className="min-h-screen bg-gradient-to-b from-teal-50/70 via-white to-blue-50/60 text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-20px_rgba(8,80,90,0.5)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700 text-white shadow-lg shadow-teal-600/30 ring-1 ring-white/40">
               <Sparkles className="h-5 w-5" />
             </span>
             <span className="text-lg font-bold tracking-tight">
@@ -197,17 +197,17 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
             <a href="#campanhas" className="hover:text-emerald-600">Campanhas</a>
             <a href="#oferta" className="hover:text-emerald-600">Oferta</a>
           </nav>
-          <Button onClick={onLogin} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={onLogin} className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
             Entrar no sistema
           </Button>
         </div>
       </header>
 
       {/* Hero */}
-      <section className="bg-gradient-to-br from-emerald-600 via-emerald-700 to-blue-700 text-white">
+      <section className="relative overflow-hidden bg-gradient-to-br from-teal-600 via-cyan-700 to-blue-800 text-white">
         <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
           <Badge className="bg-white/20 text-white hover:bg-white/20">CRM e SDR com IA</Badge>
-          <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-tight md:text-5xl">
+          <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">
             Sua vendedora de IA no WhatsApp, vendendo enquanto você dorme.
           </h1>
           <p className="mt-4 max-w-xl text-lg text-emerald-50">
@@ -227,15 +227,15 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
             </a>
           </div>
           <div className="mt-10 grid grid-cols-3 gap-3 text-center md:max-w-lg">
-            <div className="rounded-xl bg-white/10 p-3">
+            <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/25 backdrop-blur transition hover:bg-white/15">
               <p className="text-2xl font-bold">24h</p>
               <p className="text-xs text-emerald-100">atendimento por dia</p>
             </div>
-            <div className="rounded-xl bg-white/10 p-3">
+            <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/25 backdrop-blur transition hover:bg-white/15">
               <p className="text-2xl font-bold">0–100</p>
               <p className="text-xs text-emerald-100">pontuação do lead</p>
             </div>
-            <div className="rounded-xl bg-white/10 p-3">
+            <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/25 backdrop-blur transition hover:bg-white/15">
               <p className="text-2xl font-bold">7</p>
               <p className="text-xs text-emerald-100">etapas no funil</p>
             </div>
@@ -271,7 +271,7 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
       </section>
 
       {/* CRM */}
-      <section id="crm" className="bg-slate-50">
+      <section id="crm" className="bg-gradient-to-b from-white via-teal-50/60 to-blue-50/60">
         <div className="mx-auto max-w-6xl px-4 py-14">
           <h2 className="text-3xl font-bold">CRM com funil Kanban em 7 etapas</h2>
           <p className="mt-2 max-w-2xl text-slate-600">
@@ -338,13 +338,13 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
       </section>
 
       {/* Oferta */}
-      <section id="oferta" className="bg-gradient-to-br from-blue-700 to-emerald-700 text-white">
+      <section id="oferta" className="relative overflow-hidden bg-gradient-to-br from-blue-800 via-cyan-700 to-teal-600 text-white">
         <div className="mx-auto max-w-6xl px-4 py-14 text-center">
           <h2 className="text-3xl font-bold">Oferta única — sem mensalidade</h2>
           <p className="mx-auto mt-2 max-w-xl text-blue-100">
             O sistema é desenvolvido e personalizado para a sua empresa, do seu jeito.
           </p>
-          <div className="mx-auto mt-8 max-w-md rounded-2xl bg-white p-8 text-slate-900 shadow-xl">
+          <div className="mx-auto mt-8 max-w-md rounded-[2rem] bg-white p-8 text-slate-900 shadow-2xl ring-1 ring-white/60 transition-transform duration-300 hover:-translate-y-1">
             <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">Pagamento único</p>
             <p className="mt-2 text-5xl font-extrabold">R$ 1.997</p>
             <p className="mt-1 text-slate-600">à vista ou em até 5x de R$ 399,40</p>
@@ -356,7 +356,7 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
               <li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> Sem mensalidade</li>
             </ul>
             <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="mt-6 block">
-              <Button size="lg" className="w-full bg-emerald-600 hover:bg-emerald-700">
+              <Button size="lg" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                 <MessageCircle className="h-5 w-5" /> Quero a Sennx por R$ 1.997
               </Button>
             </a>
@@ -381,7 +381,7 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
                   nossa equipe no WhatsApp.
                 </p>
                 <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="mt-4 inline-block">
-                  <Button className="bg-emerald-600 hover:bg-emerald-700">
+                  <Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                     <MessageCircle className="h-4 w-4" /> Chamar no WhatsApp
                   </Button>
                 </a>
@@ -405,7 +405,7 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
                 <Label htmlFor="demo-msg">Mensagem</Label>
                 <Textarea id="demo-msg" value={demoMsg} onChange={(e) => setDemoMsg(e.target.value)} placeholder="Conte o que você precisa..." />
               </div>
-              <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">
+              <Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                 Enviar pedido de demonstração
               </Button>
             </form>
@@ -478,10 +478,10 @@ function LoginView({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-600 via-emerald-700 to-blue-700 px-4">
-      <Card className="w-full max-w-md">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-teal-600 via-cyan-700 to-blue-800 px-4 py-10">
+      <Card className="w-full max-w-md animate-rise rounded-[2rem] p-2 shadow-2xl">
         <CardHeader className="text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700 text-white shadow-xl shadow-teal-600/30 ring-4 ring-teal-100">
             <Sparkles className="h-6 w-6" />
           </span>
           <CardTitle className="mt-3 text-2xl">Sennx Evolutia</CardTitle>
@@ -520,7 +520,7 @@ function LoginView({
               {info && (
                 <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{info}</p>
               )}
-              <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={loading}>
+              <Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {isSignUp ? "Criar conta" : "Entrar no sistema"}
               </Button>
@@ -549,9 +549,9 @@ type AppTab = "dashboard" | "funil" | "conversas" | "campanhas" | "agente" | "in
 /* Cabeçalho padrão de cada aba: o que é, para que serve e o próximo passo. */
 function TabHeader({ icon: Icon, title, desc, action }: { icon: typeof Users; title: string; desc: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-[0_14px_40px_-22px_rgba(8,80,90,0.45)] backdrop-blur sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700 text-white shadow-lg shadow-teal-600/30">
           <Icon className="h-6 w-6" />
         </span>
         <div>
@@ -567,8 +567,8 @@ function TabHeader({ icon: Icon, title, desc, action }: { icon: typeof Users; ti
 /* Estado vazio que ensina o próximo passo em vez de só dizer que está vazio. */
 function EmptyState({ icon: Icon, title, desc, action }: { icon: typeof Users; title: string; desc: string; action?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed bg-white p-6 text-center shadow-sm">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+    <div className="rounded-3xl border border-dashed border-teal-200 bg-gradient-to-b from-white to-teal-50/60 p-8 text-center shadow-sm">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-100 to-blue-100 text-teal-700 ring-1 ring-teal-200/70">
         <Icon className="h-6 w-6" />
       </span>
       <p className="mt-3 font-semibold">{title}</p>
@@ -1081,11 +1081,11 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-40 border-b bg-white">
+    <div className="min-h-screen bg-gradient-to-b from-teal-50/80 via-slate-50 to-blue-50/70 text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-22px_rgba(8,80,90,0.55)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-blue-600 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700 text-white shadow-lg shadow-teal-600/30 ring-1 ring-white/40">
               <Sparkles className="h-5 w-5" />
             </span>
             <div>
@@ -1102,34 +1102,34 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
         {!companyId && (
-          <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
             Sua conta ainda não está vinculada a uma empresa. Peça à equipe Sennx para vincular seu
             usuário a uma empresa — leads, conversas e campanhas ficam indisponíveis até lá.
           </p>
         )}
         {error && (
-          <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
+          <p className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm">{error}</p>
         )}
         {notice && (
-          <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>
+          <p className="mb-4 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800 shadow-sm">{notice}</p>
         )}
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as AppTab)}>
-          <TabsList className="flex h-auto flex-wrap justify-start">
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-            <TabsTrigger value="funil">Funil Kanban</TabsTrigger>
-            <TabsTrigger value="conversas">Conversas</TabsTrigger>
-            <TabsTrigger value="campanhas">Campanhas</TabsTrigger>
-            <TabsTrigger value="agente">Agente IA</TabsTrigger>
-            <TabsTrigger value="integracoes">Integrações</TabsTrigger>
-            {tenant.isSuperAdmin && <TabsTrigger value="admin">Admin</TabsTrigger>}
+          <TabsList className="flex h-auto w-full flex-wrap justify-start sm:w-auto">
+            <TabsTrigger value="dashboard"><LayoutDashboard /> Dashboard</TabsTrigger>
+            <TabsTrigger value="funil"><KanbanSquare /> Funil Kanban</TabsTrigger>
+            <TabsTrigger value="conversas"><MessageCircle /> Conversas</TabsTrigger>
+            <TabsTrigger value="campanhas"><Megaphone /> Campanhas</TabsTrigger>
+            <TabsTrigger value="agente"><Bot /> Agente IA</TabsTrigger>
+            <TabsTrigger value="integracoes"><Plug /> Integrações</TabsTrigger>
+            {tenant.isSuperAdmin && <TabsTrigger value="admin"><ShieldCheck /> Admin</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="dashboard" className="mt-4 space-y-4">
             {/* Saudação + ações rápidas */}
-            <div className="flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-blue-700 p-5 text-white shadow-md sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex flex-col gap-4 overflow-hidden rounded-[2rem] bg-gradient-to-r from-teal-600 via-cyan-700 to-blue-800 p-6 text-white shadow-xl shadow-teal-700/25 sm:flex-row sm:items-center sm:justify-between sm:p-7">
               <div>
                 <h2 className="text-xl font-bold leading-tight sm:text-2xl">Olá, {firstName}!</h2>
                 <p className="mt-1 text-sm text-emerald-50">
@@ -1159,7 +1159,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
             {/* Cartões de resumo */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <Card className="border-t-4 border-t-sky-500 shadow-sm">
+              <Card className="border-t-4 border-t-sky-500 hover:-translate-y-0.5">
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-slate-500">Total de leads</p>
@@ -1169,7 +1169,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <p className="mt-1 text-xs text-slate-500">{totalLeads === 0 ? "Nenhum lead ainda" : `${leads.filter((l) => l.stage === "novo").length} lead(s) novo(s)`}</p>
                 </CardContent>
               </Card>
-              <Card className="border-t-4 border-t-emerald-500 shadow-sm">
+              <Card className="border-t-4 border-t-teal-500 hover:-translate-y-0.5">
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-slate-500">Vendas fechadas</p>
@@ -1179,7 +1179,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <p className="mt-1 text-xs text-slate-500">Conversão de {conversionRate}% do funil</p>
                 </CardContent>
               </Card>
-              <Card className="border-t-4 border-t-blue-600 shadow-sm">
+              <Card className="border-t-4 border-t-blue-600 hover:-translate-y-0.5">
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-slate-500">Valor total dos leads</p>
@@ -1189,7 +1189,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <p className="mt-1 text-xs text-slate-500">Ticket médio: {brl(avgTicket)}</p>
                 </CardContent>
               </Card>
-              <Card className="border-t-4 border-t-amber-500 shadow-sm">
+              <Card className="border-t-4 border-t-amber-500 hover:-translate-y-0.5">
                 <CardContent className="pt-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-slate-500">Valor fechado</p>
@@ -1219,7 +1219,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
                         Cadastre o primeiro lead com nome, WhatsApp e valor — a Eva já começa a atender e qualificar.
                       </p>
-                      <Button className="mt-4 bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("funil")}>
+                      <Button className="mt-4 bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => setTab("funil")}>
                         <Plus className="h-4 w-4" /> Cadastrar primeiro lead
                       </Button>
                     </div>
@@ -1301,7 +1301,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
               icon={KanbanSquare}
               title="Funil Kanban"
               desc="Cada lead em uma etapa, do primeiro contato ao fechamento. Arraste com o seletor no cartão do lead para mudar a etapa — o valor e a pontuação andam junto."
-              action={<Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => document.getElementById("novo-lead-nome")?.focus()}><Plus className="h-4 w-4" /> Novo lead</Button>}
+              action={<Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => document.getElementById("novo-lead-nome")?.focus()}><Plus className="h-4 w-4" /> Novo lead</Button>}
             />
             <div className="mb-4 flex flex-wrap gap-2 text-sm">
               <Badge variant="outline" className="bg-white px-3 py-1.5">{totalLeads} lead(s) no funil</Badge>
@@ -1316,7 +1316,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <div><Label>WhatsApp</Label><Input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="(00) 00000-0000" /></div>
                   <div><Label>E-mail</Label><Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="lead@email.com" /></div>
                   <div><Label>Valor (R$)</Label><Input value={newValue} onChange={(e) => setNewValue(e.target.value)} type="number" min="0" step="0.01" placeholder="0,00" /></div>
-                  <div className="flex items-end"><Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}><Plus className="h-4 w-4" /> Adicionar lead</Button></div>
+                  <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}><Plus className="h-4 w-4" /> Adicionar lead</Button></div>
                 </form>
               </CardContent>
             </Card>
@@ -1326,7 +1326,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 icon={Users}
                 title="Seu funil está vazio — vamos começar?"
                 desc="Cadastre o primeiro lead no formulário acima: nome e WhatsApp bastam. Depois conecte o WhatsApp na aba Integrações para a Eva atender e qualificar."
-                action={<Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
+                action={<Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
               />
             )}
             <div className="flex gap-3 overflow-x-auto pb-4">
@@ -1334,7 +1334,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 const stageLeads = leads.filter((l) => l.stage === s.id);
                 const stageValue = stageLeads.reduce((sum, l) => sum + (l.value || 0), 0);
                 return (
-                <div key={s.id} className="w-64 shrink-0 rounded-xl border bg-white p-3 shadow-sm">
+                <div key={s.id} className="w-72 shrink-0 rounded-3xl border border-slate-200/80 bg-white/85 p-3.5 shadow-[0_12px_35px_-22px_rgba(8,80,90,0.45)] backdrop-blur">
                   <p className="flex items-center justify-between text-sm font-semibold">
                     <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${stageColors[s.id] ?? "bg-slate-400"}`} />{s.label}</span>
                     <Badge variant="secondary">{stageLeads.length}</Badge>
@@ -1343,7 +1343,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <div className="mt-3 space-y-2">
                     {stageLeads.length === 0 && <p className="rounded-lg border border-dashed bg-slate-50 p-3 text-center text-xs text-slate-400">Nenhum lead aqui ainda</p>}
                     {stageLeads.map((l) => (
-                      <div key={l.id} className="rounded-lg border bg-slate-50 p-3">
+                      <div key={l.id} className="rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md">
                         <p className="font-medium">{l.name}</p>
                         <p className="text-xs text-slate-500">{l.phone ?? "Sem telefone"}</p>
                         {l.email && <p className="truncate text-xs text-slate-500">{l.email}</p>}
@@ -1374,7 +1374,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
               icon={MessageCircle}
               title="Conversas do WhatsApp"
               desc="Aqui chegam as mensagens dos seus leads. Clique numa conversa para ler e responder — a Eva atende sozinha quando está ativa."
-              action={whatsConnected ? <Badge className="bg-emerald-600 px-3 py-1.5">WhatsApp conectado</Badge> : <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
+              action={whatsConnected ? <Badge className="bg-gradient-to-r from-teal-500 to-blue-600 px-3 py-1.5 shadow-md shadow-teal-600/25">WhatsApp conectado</Badge> : <Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => setTab("integracoes")}><Plug className="h-4 w-4" /> Conectar WhatsApp</Button>}
             />
             {!whatsConnected && (
               <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
@@ -1398,11 +1398,11 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         <li key={c.id}>
                           <button
                             onClick={() => void openConversation(c)}
-                            className={`w-full rounded-lg border p-3 text-left hover:bg-slate-50 ${openConv?.id === c.id ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500" : ""}`}
+                            className={`w-full rounded-2xl border p-3.5 text-left transition-all duration-200 hover:border-teal-200 hover:bg-teal-50/60 ${openConv?.id === c.id ? "border-teal-400 bg-teal-50 ring-2 ring-teal-500/25" : "border-slate-200/80 bg-white"}`}
                           >
                             <p className="font-medium">{c.contact_name}</p>
                             <p className="text-xs text-slate-500">{c.phone ?? "Sem telefone"} · {fmtDate(c.last_message_at)}</p>
-                            {c.eva_active ? <Badge className="mt-1 bg-emerald-600">Eva ativa</Badge> : <Badge variant="outline" className="mt-1">Eva pausada</Badge>}
+                            {c.eva_active ? <Badge className="mt-1 bg-gradient-to-r from-teal-500 to-blue-600">Eva ativa</Badge> : <Badge variant="outline" className="mt-1">Eva pausada</Badge>}
                           </button>
                         </li>
                       ))}
@@ -1420,22 +1420,22 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <EmptyState icon={MessageCircle} title="Nada selecionado" desc="Clique numa conversa na lista para abrir o histórico, responder ou pedir ajuda da Eva." />
                   ) : (
                     <>
-                      <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-3">
+                      <div className="max-h-96 space-y-2.5 overflow-y-auto rounded-3xl bg-gradient-to-b from-teal-50/70 to-blue-50/60 p-4 ring-1 ring-slate-200/70">
                         {chatMsgs.length === 0 ? (
                           <p className="text-sm text-slate-500">Nenhuma mensagem ainda nesta conversa.</p>
                         ) : (
                           chatMsgs.map((m) => (
-                            <div key={m.id} className={`max-w-[85%] rounded-lg p-2 text-sm ${m.sender === "humano" ? "ml-auto bg-blue-100" : m.sender === "eva" || m.sender === "ia" ? "bg-emerald-100" : "bg-white border"}`}>
-                              <p className="text-xs font-semibold text-slate-500">{m.sender === "humano" ? "Você" : m.sender === "eva" || m.sender === "ia" ? "Eva" : m.sender}</p>
+                            <div key={m.id} className={`max-w-[85%] rounded-2xl p-3 text-sm shadow-sm ${m.sender === "humano" ? "ml-auto rounded-br-md bg-gradient-to-br from-blue-600 to-cyan-600 text-white" : m.sender === "eva" || m.sender === "ia" ? "rounded-bl-md bg-white ring-1 ring-teal-200/80" : "rounded-bl-md bg-white ring-1 ring-slate-200"}`}>
+                              <p className={`text-xs font-semibold ${m.sender === "humano" ? "text-blue-100" : "text-teal-700"}`}>{m.sender === "humano" ? "Você" : m.sender === "eva" || m.sender === "ia" ? "Eva" : m.sender}</p>
                               <p>{m.body}</p>
-                              <p className="text-[11px] text-slate-400">{fmtDate(m.created_at)}</p>
+                              <p className={`text-[11px] ${m.sender === "humano" ? "text-blue-100/80" : "text-slate-400"}`}>{fmtDate(m.created_at)}</p>
                             </div>
                           ))
                         )}
                       </div>
                       <div className="mt-3 flex gap-2">
                         <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Digite sua resposta..." onKeyDown={(e) => { if (e.key === "Enter") void sendReply(); }} />
-                        <Button onClick={() => void sendReply()} disabled={sending || !reply.trim()} className="bg-emerald-600 hover:bg-emerald-700">
+                        <Button onClick={() => void sendReply()} disabled={sending || !reply.trim()} className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                           <Send className="h-4 w-4" /> Enviar
                         </Button>
                       </div>
@@ -1495,7 +1495,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       </Select>
                     </div>
                   </div>
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}><Megaphone className="h-4 w-4" /> Criar campanha</Button>
+                  <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}><Megaphone className="h-4 w-4" /> Criar campanha</Button>
                 </form>
               </CardContent>
             </Card>
@@ -1528,7 +1528,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${donePct}%` }} /></div>
                         <p className="mt-1 text-xs text-slate-500">Falhas: {c.failed}</p>
                       </div>
-                      <Button size="sm" className="mt-3 bg-blue-600 hover:bg-blue-700" onClick={() => void dispatch(c)}>
+                      <Button size="sm" className="mt-3 bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110" onClick={() => void dispatch(c)}>
                         <Megaphone className="h-4 w-4" /> Disparar agora
                       </Button>
                     </CardContent>
@@ -1569,7 +1569,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <Textarea id="agent-script" rows={8} value={agentScript} onChange={(e) => setAgentScript(e.target.value)} placeholder="Ex.: 1) Cumprimente o lead pelo nome. 2) Pergunte o que ele procura. 3) Apresente a oferta cadastrada. 4) Contorne objeções. 5) Feche a venda e confirme os dados." />
                       <p className="mt-1 text-xs text-slate-500">Dica: escreva os passos na ordem — cumprimento, pergunta, oferta, objeção, fechamento.</p>
                     </div>
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={!companyId}>Salvar configurações</Button>
+                    <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}>Salvar configurações</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -1591,7 +1591,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <p className="flex items-center justify-between">WhatsApp <Badge variant={whatsConnected ? "default" : "outline"}>{whatsConnected ? "conectado" : "não conectado"}</Badge></p>
                     <p className="flex items-center justify-between">Conversas atendidas <Badge variant="outline">{convs.length}</Badge></p>
                     {!whatsConnected && (
-                      <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={() => setTab("integracoes")}>
+                      <Button size="sm" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => setTab("integracoes")}>
                         <Plug className="h-4 w-4" /> Conectar WhatsApp para ativar a Eva
                       </Button>
                     )}
@@ -1641,7 +1641,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <div><Label>URL da API Evolution *</Label><Input value={evoUrl} onChange={(e) => setEvoUrl(e.target.value)} placeholder="https://sua-api-evolution.com" required /></div>
                     <div><Label>Chave da API *</Label><Input value={evoKey} onChange={(e) => setEvoKey(e.target.value)} placeholder="Sua chave da Evolution" type="password" required /></div>
                     <div><Label>Nome da instância *</Label><Input value={evoInstance} onChange={(e) => setEvoInstance(e.target.value)} placeholder="Ex.: sennx-empresa (letras, números, - ou _)" required /></div>
-                    <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">Conectar e gerar QR code</Button>
+                    <Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">Conectar e gerar QR code</Button>
                   </form>
                   {evoQr && (
                     <div className="mt-4 text-center">
@@ -1664,7 +1664,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <form onSubmit={saveMeta} className="space-y-3">
                     <div><Label>Token de acesso *</Label><Input value={metaToken} onChange={(e) => setMetaToken(e.target.value)} placeholder="Token da Meta" type="password" required /></div>
                     <div><Label>Phone Number ID *</Label><Input value={metaPhoneId} onChange={(e) => setMetaPhoneId(e.target.value)} placeholder="ID do número no Meta" required /></div>
-                    <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">Salvar e validar Meta</Button>
+                    <Button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110">Salvar e validar Meta</Button>
                   </form>
                   <p className="mt-3 text-xs text-slate-500">Você encontra o token e o Phone Number ID no painel do Meta for Developers, no app do WhatsApp Business.</p>
                 </CardContent>
@@ -1680,7 +1680,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <div><Label>Account SID *</Label><Input value={twSid} onChange={(e) => setTwSid(e.target.value)} placeholder="AC..." required /></div>
                     <div><Label>Auth Token *</Label><Input value={twToken} onChange={(e) => setTwToken(e.target.value)} placeholder="Token da Twilio" type="password" required /></div>
                     <div><Label>Número de origem *</Label><Input value={twFrom} onChange={(e) => setTwFrom(e.target.value)} placeholder="+55..." required /></div>
-                    <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">Salvar e validar Twilio</Button>
+                    <Button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110">Salvar e validar Twilio</Button>
                   </form>
                   <p className="mt-3 text-xs text-slate-500">Sem a Twilio, as campanhas de ligação ficam como “pendente” — nunca são fingidas como feitas.</p>
                 </CardContent>
@@ -1716,10 +1716,10 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-blue-50 p-4 transition hover:border-teal-400 hover:shadow-md"
+                        className="group rounded-3xl border border-teal-200/80 bg-gradient-to-br from-teal-50 via-white to-blue-50 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-teal-300 hover:shadow-xl hover:shadow-teal-600/10"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-blue-600 text-white">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700 text-white shadow-lg shadow-teal-600/25">
                             <Icon className="h-5 w-5" />
                           </span>
                           <ExternalLink className="h-4 w-4 text-teal-600 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -1753,7 +1753,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <div><Label>Responsável *</Label><Input value={coResponsible} onChange={(e) => setCoResponsible(e.target.value)} placeholder="Nome do responsável" required /></div>
                     <div><Label>Contato (WhatsApp/e-mail) *</Label><Input value={coContact} onChange={(e) => setCoContact(e.target.value)} placeholder="(28) 99999-9999" required /></div>
                     <div><Label>Mensalidade (R$)</Label><Input value={coMonthly} onChange={(e) => setCoMonthly(e.target.value)} placeholder="Ex.: 197,00" inputMode="decimal" /></div>
-                    <div className="flex items-end"><Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">
+                    <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110">
                       Criar empresa
                     </Button></div>
                   </form>
@@ -1786,7 +1786,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     <div><Label>Nome completo *</Label><Input value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="Nome do usuário" required /></div>
                     <div><Label>E-mail *</Label><Input value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} type="email" placeholder="usuario@empresa.com" required /></div>
                     <div><Label>Senha *</Label><Input value={admPass} onChange={(e) => setAdmPass(e.target.value)} type="password" placeholder="Senha inicial (mín. 6 caracteres)" required /></div>
-                    <div className="flex items-end"><Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={!admCompany}>
+                    <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!admCompany}>
                       Criar usuário
                     </Button></div>
                   </form>
@@ -1832,7 +1832,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
       {/* Assistente de ajuda — Eva, em todas as abas */}
       {assistantOpen ? (
         <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border bg-white shadow-2xl">
-          <div className="flex items-center justify-between bg-gradient-to-r from-emerald-600 to-blue-700 px-4 py-3 text-white">
+          <div className="flex items-center justify-between bg-gradient-to-r from-teal-600 via-cyan-700 to-blue-800 px-4 py-3 text-white">
             <p className="flex items-center gap-2 font-semibold">
               <Bot className="h-5 w-5" /> Eva — sua assistente
             </p>
