@@ -19,7 +19,8 @@ export const sendHumanMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: conv } = await context.supabase.from("conversations").select("*").eq("id", data.conversationId).maybeSingle();
     if (!conv) throw new Error("Conversa não encontrada");
-    await context.supabase.from("messages").insert({ company_id: conv.company_id, conversation_id: conv.id, sender: "humano", body: data.body });
+    const { error: insErr } = await context.supabase.from("messages").insert({ company_id: conv.company_id, conversation_id: conv.id, sender: "humano", body: data.body });
+    if (insErr) throw new Error(`Não foi possível registrar a mensagem: ${insErr.message}`);
     await context.supabase.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", conv.id);
     let delivered = false;
     if (conv.phone) {

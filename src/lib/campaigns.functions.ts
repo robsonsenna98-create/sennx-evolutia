@@ -29,9 +29,12 @@ export const dispatchCampaign = createServerFn({ method: "POST" })
         failed++;
       }
     }
-    await context.supabase
+    const total = leads?.length ?? 0;
+    const status = total === 0 ? "sem_leads" : noProvider ? "sem_integracao" : failed > 0 && sent === 0 ? "falhou" : "enviada";
+    const { error: updErr } = await context.supabase
       .from("campaigns")
-      .update({ status: noProvider ? "sem_integracao" : "enviada", total: leads?.length ?? 0, sent, failed })
+      .update({ status, total, sent, failed })
       .eq("id", camp.id);
-    return { total: leads?.length ?? 0, sent, failed, noProvider };
+    if (updErr) throw new Error(`Disparo feito, mas não foi possível atualizar a campanha: ${updErr.message}`);
+    return { total, sent, failed, noProvider };
   });
