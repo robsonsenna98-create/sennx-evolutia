@@ -65,6 +65,7 @@ export const Route = createFileRoute("/")({
 });
 
 const WHATSAPP_LINK = "https://wa.me/5528999726567";
+const WHATSAPP_OFFER_LINK = `${WHATSAPP_LINK}?text=${encodeURIComponent("Olá! Quero a Sennx Evolutia por R$ 1.997. Pode me passar os próximos passos?")}`;
 
 type View = "site" | "login" | "app";
 
@@ -144,8 +145,8 @@ const PROJECT_LABELS: Record<string, string> = {
 /* Registros antigos dos projetos CRM e SDR exibem o nome novo. */
 function projectLabel(p: string): string {
   if (PROJECT_LABELS[p]) return PROJECT_LABELS[p];
-  if (p.includes("crm")) return PROJECT_LABELS["sennx-crm"];
-  if (p.includes("sdr")) return PROJECT_LABELS["sennx-sdr-ia"];
+  if (p.includes("crm")) return "Sennx CRM";
+  if (p.includes("sdr")) return "Sennx SDR IA";
   return p;
 }
 
@@ -176,6 +177,16 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
   function submitDemo(e: FormEvent) {
     e.preventDefault();
     if (!demoName.trim() || !demoPhone.trim()) return;
+    // Sem backend público de leads: o pedido vai de verdade pelo WhatsApp,
+    // já preenchido, em vez de só mostrar "recebido" e perder os dados.
+    const text = [
+      "Olá! Quero uma demonstração da Sennx Evolutia.",
+      `Nome: ${demoName.trim()}`,
+      `WhatsApp: ${demoPhone.trim()}`,
+      demoCompany.trim() ? `Empresa: ${demoCompany.trim()}` : null,
+      demoMsg.trim() ? `Mensagem: ${demoMsg.trim()}` : null,
+    ].filter(Boolean).join("\n");
+    window.open(`${WHATSAPP_LINK}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
     setDemoSent(true);
   }
 
@@ -355,7 +366,7 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
               <li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> Sistema personalizado para a sua empresa</li>
               <li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> Sem mensalidade</li>
             </ul>
-            <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="mt-6 block">
+            <a href={WHATSAPP_OFFER_LINK} target="_blank" rel="noreferrer" className="mt-6 block">
               <Button size="lg" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                 <MessageCircle className="h-5 w-5" /> Quero a Sennx por R$ 1.997
               </Button>
@@ -375,10 +386,10 @@ function SiteView({ onLogin }: { onLogin: () => void }) {
             <Card className="mt-8 border-emerald-200 bg-emerald-50">
               <CardContent className="pt-6 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                <p className="mt-3 font-semibold">Pedido recebido, {demoName.split(" ")[0]}!</p>
+                <p className="mt-3 font-semibold">Quase lá, {demoName.split(" ")[0]}!</p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Obrigado pelo interesse na Sennx Evolutia. Se preferir, fale agora mesmo com a
-                  nossa equipe no WhatsApp.
+                  Abrimos o WhatsApp com seu pedido já preenchido — é só apertar “enviar” por lá
+                  para a equipe Sennx Evolutia receber. Se a janela não abriu, use o botão abaixo.
                 </p>
                 <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="mt-4 inline-block">
                   <Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
@@ -600,6 +611,8 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   const [chatMsgs, setChatMsgs] = useState<ChatMessage[]>([]);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
 
   // Nova campanha
   const [campName, setCampName] = useState("");
@@ -785,11 +798,12 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
       void loadLeads();
       void loadConversations();
       void loadCampaigns();
+      void loadIntegrations();
     }
     if (tab === "funil") void loadLeads();
-    if (tab === "conversas") void loadConversations();
-    if (tab === "campanhas") void loadCampaigns();
-    if (tab === "agente") void loadAgent();
+    if (tab === "conversas") { void loadConversations(); void loadIntegrations(); }
+    if (tab === "campanhas") { void loadCampaigns(); void loadLeads(); void loadIntegrations(); }
+    if (tab === "agente") { void loadAgent(); void loadConversations(); void loadIntegrations(); }
     if (tab === "integracoes") void loadIntegrations();
     if (tab === "admin") void loadCompanies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -797,8 +811,10 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
   async function createLead(e: FormEvent) {
     e.preventDefault();
-    if (!companyId || !newName.trim()) return;
+    if (!companyId) { setError("Sua conta ainda não está vinculada a uma empresa — peça à equipe Sennx para vincular você."); return; }
+    if (!newName.trim()) { setError("Informe o nome do lead."); return; }
     setError(null);
+    setBusy("lead");
     try {
       const { error: err } = await supabase.from("leads").insert({
         company_id: companyId,
@@ -815,17 +831,28 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
       await loadLeads();
     } catch (e2) {
       setError(`Não foi possível criar o lead: ${errText(e2)}`);
+    } finally {
+      setBusy(null);
     }
   }
 
   async function moveLead(leadId: string, stage: string) {
+    const lead = leads.find((l) => l.id === leadId);
+    if (!lead || lead.stage === stage) return;
     setError(null);
     try {
-      const { error: err } = await supabase.from("leads").update({ stage }).eq("id", leadId);
+      const { data, error: err } = await supabase
+        .from("leads")
+        .update({ stage, updated_at: new Date().toISOString() })
+        .eq("id", leadId)
+        .select("id, stage");
       if (err) throw err;
+      if (!data || data.length === 0) throw new Error("o banco não confirmou a mudança (sem permissão para este lead?)");
       setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, stage } : l)));
+      setNotice(`${lead.name} movido para “${stageLabel(stage)}”.`);
     } catch (e) {
       setError(`Não foi possível mover o lead: ${errText(e)}`);
+      await loadLeads();
     }
   }
 
@@ -851,9 +878,11 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
     setSending(true);
     setError(null);
     try {
-      await sendHumanMessage({ data: { conversationId: openConv.id, body: reply.trim() } });
+      const r = await sendHumanMessage({ data: { conversationId: openConv.id, body: reply.trim() } });
       setReply("");
-      setNotice("Mensagem enviada.");
+      setNotice(r.delivered
+        ? "Mensagem enviada no WhatsApp."
+        : "Mensagem registrada na conversa, mas NÃO entregue: nenhum WhatsApp conectado (Evolution/Meta) nesta empresa. Conecte na aba Integrações.");
       await openConversation(openConv);
     } catch (e) {
       setError(`Não foi possível enviar a mensagem: ${errText(e)}`);
@@ -862,13 +891,34 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
     }
   }
 
+  async function toggleEva(c: Conversation) {
+    setError(null);
+    try {
+      const next = !c.eva_active;
+      const { data, error: err } = await supabase
+        .from("conversations")
+        .update({ eva_active: next })
+        .eq("id", c.id)
+        .select("id, eva_active");
+      if (err) throw err;
+      if (!data || data.length === 0) throw new Error("o banco não confirmou a mudança");
+      setConvs((prev) => prev.map((x) => (x.id === c.id ? { ...x, eva_active: next } : x)));
+      setOpenConv((prev) => (prev && prev.id === c.id ? { ...prev, eva_active: next } : prev));
+      setNotice(next ? "Eva reativada nesta conversa." : "Eva pausada nesta conversa — só você responde.");
+    } catch (e) {
+      setError(`Não foi possível ${c.eva_active ? "pausar" : "reativar"} a Eva: ${errText(e)}`);
+    }
+  }
+
   async function askEvaNow() {
     if (!openConv) return;
     setSending(true);
     setError(null);
     try {
-      await askEva({ data: { conversationId: openConv.id } });
-      setNotice("Eva respondeu. Atualizando a conversa...");
+      const r = await askEva({ data: { conversationId: openConv.id } });
+      setNotice(r.delivered
+        ? "Eva respondeu e a mensagem foi entregue no WhatsApp."
+        : "Eva respondeu e a resposta ficou registrada, mas não foi entregue: nenhum WhatsApp conectado nesta empresa.");
       await openConversation(openConv);
     } catch (e) {
       setError(`A Eva não conseguiu responder agora: ${errText(e)}`);
@@ -879,8 +929,10 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
 
   async function createCampaign(e: FormEvent) {
     e.preventDefault();
-    if (!companyId || !campName.trim() || !campMsg.trim()) return;
+    if (!companyId) { setError("Sua conta ainda não está vinculada a uma empresa — peça à equipe Sennx para vincular você."); return; }
+    if (!campName.trim() || !campMsg.trim()) { setError("Informe o nome e a mensagem da campanha."); return; }
     setError(null);
+    setBusy("campanha");
     try {
       const { error: err } = await supabase.from("campaigns").insert({
         company_id: companyId,
@@ -896,38 +948,53 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
       await loadCampaigns();
     } catch (e2) {
       setError(`Não foi possível criar a campanha: ${errText(e2)}`);
+    } finally {
+      setBusy(null);
     }
   }
 
   async function dispatch(c: Campaign) {
+    if (dispatchingId) return;
+    const alvo = c.target_stage ? `leads em “${stageLabel(c.target_stage)}”` : "todos os leads com telefone";
+    const canal = c.channel === "ligacao" ? "ligação (Twilio)" : "WhatsApp";
+    if (!window.confirm(`Disparar a campanha “${c.name}” agora por ${canal} para ${alvo}?\n\nIsso envia de verdade para os clientes.${c.status === "enviada" ? "\n\nAtenção: esta campanha já foi disparada antes — disparar de novo reenvia para todo mundo." : ""}`)) return;
     setError(null);
     setNotice(null);
+    setDispatchingId(c.id);
     try {
       const r = await dispatchCampaign({ data: { campaignId: c.id } });
-      setNotice(`Disparo concluído: ${r.sent} enviado(s) de ${r.total} lead(s)${r.noProvider ? " — nenhuma integração de envio conectada" : ""}.`);
+      if (r.total === 0) setNotice("Nada foi enviado: nenhum lead com telefone no público desta campanha. Cadastre leads com WhatsApp no Funil.");
+      else if (r.noProvider) setNotice(`Nada foi enviado: nenhuma integração de ${canal} conectada nesta empresa. Conecte na aba Integrações e dispare de novo.`);
+      else setNotice(`Disparo concluído: ${r.sent} enviado(s) de ${r.total} lead(s)${r.failed ? `, ${r.failed} falha(s)` : ""}.`);
       await loadCampaigns();
     } catch (e) {
       setError(`Não foi possível disparar a campanha: ${errText(e)}`);
+    } finally {
+      setDispatchingId(null);
     }
   }
 
   async function saveAgent(e: FormEvent) {
     e.preventDefault();
-    if (!companyId) return;
+    if (!companyId) { setError("Sua conta ainda não está vinculada a uma empresa — peça à equipe Sennx para vincular você."); return; }
     setError(null);
+    setBusy("agente");
     try {
-      const { error: err } = await supabase.from("agent_settings").upsert({
+      const { data, error: err } = await supabase.from("agent_settings").upsert({
         company_id: companyId,
         name: agentName.trim() || "Eva",
         tone: agentTone,
         script: agentScript,
         updated_at: new Date().toISOString(),
-      });
+      }, { onConflict: "company_id" }).select("company_id");
       if (err) throw err;
+      if (!data || data.length === 0) throw new Error("o banco não confirmou o salvamento");
       setAgentLoaded(true);
       setNotice("Configurações da agente salvas.");
     } catch (e2) {
       setError(`Não foi possível salvar a agente: ${errText(e2)}`);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -960,7 +1027,8 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
     setError(null);
     try {
       const r = await checkEvolution();
-      setNotice(`Status do WhatsApp (Evolution): ${r.state}`);
+      if (r.state === "erro") setError(`Não foi possível verificar o Evolution: ${"error" in r && r.error ? r.error : "erro desconhecido"}`);
+      else setNotice(`Status do WhatsApp (Evolution): ${r.state}`);
       await loadIntegrations();
     } catch (e) {
       setError(`Não foi possível verificar o status: ${errText(e)}`);
@@ -992,6 +1060,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   }
 
   async function disconnect(provider: string) {
+    if (!window.confirm(`Desconectar a integração ${provider}? A Eva para de atender por esse canal até conectar de novo.`)) return;
     setError(null);
     try {
       await disconnectProvider({ data: { provider: provider as "evolution" | "meta" | "twilio" } });
@@ -1300,7 +1369,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
             <TabHeader
               icon={KanbanSquare}
               title="Funil Kanban"
-              desc="Cada lead em uma etapa, do primeiro contato ao fechamento. Arraste com o seletor no cartão do lead para mudar a etapa — o valor e a pontuação andam junto."
+              desc="Cada lead em uma etapa, do primeiro contato ao fechamento. Arraste o cartão do lead para outra coluna — ou use o seletor no cartão. O valor e a pontuação andam junto."
               action={<Button className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" onClick={() => document.getElementById("novo-lead-nome")?.focus()}><Plus className="h-4 w-4" /> Novo lead</Button>}
             />
             <div className="mb-4 flex flex-wrap gap-2 text-sm">
@@ -1316,7 +1385,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <div><Label>WhatsApp</Label><Input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="(00) 00000-0000" /></div>
                   <div><Label>E-mail</Label><Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="lead@email.com" /></div>
                   <div><Label>Valor (R$)</Label><Input value={newValue} onChange={(e) => setNewValue(e.target.value)} type="number" min="0" step="0.01" placeholder="0,00" /></div>
-                  <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}><Plus className="h-4 w-4" /> Adicionar lead</Button></div>
+                  <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId || busy === "lead"}>{busy === "lead" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Adicionar lead</Button></div>
                 </form>
               </CardContent>
             </Card>
@@ -1334,7 +1403,9 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 const stageLeads = leads.filter((l) => l.stage === s.id);
                 const stageValue = stageLeads.reduce((sum, l) => sum + (l.value || 0), 0);
                 return (
-                <div key={s.id} className="w-72 shrink-0 rounded-3xl border border-slate-200/80 bg-white/85 p-3.5 shadow-[0_12px_35px_-22px_rgba(8,80,90,0.45)] backdrop-blur">
+                <div key={s.id} className="w-72 shrink-0 rounded-3xl border border-slate-200/80 bg-white/85 p-3.5 shadow-[0_12px_35px_-22px_rgba(8,80,90,0.45)] backdrop-blur"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) void moveLead(id, s.id); }}>
                   <p className="flex items-center justify-between text-sm font-semibold">
                     <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${stageColors[s.id] ?? "bg-slate-400"}`} />{s.label}</span>
                     <Badge variant="secondary">{stageLeads.length}</Badge>
@@ -1343,7 +1414,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                   <div className="mt-3 space-y-2">
                     {stageLeads.length === 0 && <p className="rounded-lg border border-dashed bg-slate-50 p-3 text-center text-xs text-slate-400">Nenhum lead aqui ainda</p>}
                     {stageLeads.map((l) => (
-                      <div key={l.id} className="rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md">
+                      <div key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", l.id)} title="Arraste para outra etapa ou use o seletor abaixo" className="cursor-grab rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md active:cursor-grabbing">
                         <p className="font-medium">{l.name}</p>
                         <p className="text-xs text-slate-500">{l.phone ?? "Sem telefone"}</p>
                         {l.email && <p className="truncate text-xs text-slate-500">{l.email}</p>}
@@ -1434,7 +1505,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         )}
                       </div>
                       <div className="mt-3 flex gap-2">
-                        <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Digite sua resposta..." onKeyDown={(e) => { if (e.key === "Enter") void sendReply(); }} />
+                        <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Digite sua resposta..." onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void sendReply(); } }} />
                         <Button onClick={() => void sendReply()} disabled={sending || !reply.trim()} className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110">
                           <Send className="h-4 w-4" /> Enviar
                         </Button>
@@ -1442,6 +1513,9 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button variant="outline" onClick={() => void askEvaNow()} disabled={sending}>
                           <Bot className="h-4 w-4" /> Pedir resposta da Eva
+                        </Button>
+                        <Button variant="outline" onClick={() => void toggleEva(openConv)}>
+                          <Bot className="h-4 w-4" /> {openConv.eva_active ? "Pausar Eva aqui" : "Reativar Eva aqui"}
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setAssistantOpen(true)}>
                           <HelpCircle className="h-4 w-4" /> Não sei o que responder
@@ -1495,7 +1569,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       </Select>
                     </div>
                   </div>
-                  <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}><Megaphone className="h-4 w-4" /> Criar campanha</Button>
+                  <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId || busy === "campanha"}>{busy === "campanha" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />} Criar campanha</Button>
                 </form>
               </CardContent>
             </Card>
@@ -1528,8 +1602,8 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                         <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${donePct}%` }} /></div>
                         <p className="mt-1 text-xs text-slate-500">Falhas: {c.failed}</p>
                       </div>
-                      <Button size="sm" className="mt-3 bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110" onClick={() => void dispatch(c)}>
-                        <Megaphone className="h-4 w-4" /> Disparar agora
+                      <Button size="sm" className="mt-3 bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/25 hover:brightness-110" onClick={() => void dispatch(c)} disabled={dispatchingId !== null}>
+                        {dispatchingId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />} {dispatchingId === c.id ? "Disparando..." : "Disparar agora"}
                       </Button>
                     </CardContent>
                   </Card>
@@ -1569,7 +1643,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <Textarea id="agent-script" rows={8} value={agentScript} onChange={(e) => setAgentScript(e.target.value)} placeholder="Ex.: 1) Cumprimente o lead pelo nome. 2) Pergunte o que ele procura. 3) Apresente a oferta cadastrada. 4) Contorne objeções. 5) Feche a venda e confirme os dados." />
                       <p className="mt-1 text-xs text-slate-500">Dica: escreva os passos na ordem — cumprimento, pergunta, oferta, objeção, fechamento.</p>
                     </div>
-                    <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId}>Salvar configurações</Button>
+                    <Button type="submit" className="bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!companyId || busy === "agente"}>{busy === "agente" ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Salvar configurações</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -1785,7 +1859,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                     </Select></div>
                     <div><Label>Nome completo *</Label><Input value={admName} onChange={(e) => setAdmName(e.target.value)} placeholder="Nome do usuário" required /></div>
                     <div><Label>E-mail *</Label><Input value={admEmail} onChange={(e) => setAdmEmail(e.target.value)} type="email" placeholder="usuario@empresa.com" required /></div>
-                    <div><Label>Senha *</Label><Input value={admPass} onChange={(e) => setAdmPass(e.target.value)} type="password" placeholder="Senha inicial (mín. 6 caracteres)" required /></div>
+                    <div><Label>Senha *</Label><Input value={admPass} onChange={(e) => setAdmPass(e.target.value)} type="password" placeholder="Senha inicial (mín. 8 caracteres)" minLength={8} required /></div>
                     <div className="flex items-end"><Button type="submit" className="w-full bg-gradient-to-r from-teal-500 via-cyan-600 to-blue-600 shadow-lg shadow-teal-600/25 hover:brightness-110" disabled={!admCompany}>
                       Criar usuário
                     </Button></div>
