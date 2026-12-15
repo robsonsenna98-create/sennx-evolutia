@@ -753,7 +753,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
   const [coResponsible, setCoResponsible] = useState("");
   const [coContact, setCoContact] = useState("");
   const [coProject, setCoProject] = useState("mobilidade");
-  const [coMonthly, setCoMonthly] = useState("");
+  const [coMonthly, setCoMonthly] = useState("197,00");
 
   const companyId = tenant.companyId;
 
@@ -1911,9 +1911,9 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                 <CardContent>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {[
-                      { nome: "Sennx Mobilidade", desc: "Central de corridas e Eva no WhatsApp", url: "https://sennx-mobilidade.vercel.app", Icon: Car },
-                      { nome: "Sennx CRM", desc: "Produtos, estoque e Eva integrada", url: "https://sennx-crm.vercel.app", Icon: LayoutDashboard },
-                      { nome: "Sennx SDR IA", desc: "Eva vendendo e qualificando no WhatsApp", url: "https://sennx-sdr-ia.vercel.app", Icon: BotMessageSquare },
+                      { nome: "Sennx Mobilidade", desc: "Central de corridas e Eva no WhatsApp · R$ 197/mês", url: "https://sennx-mobilidade.vercel.app", Icon: Car },
+                      { nome: "Sennx CRM", desc: "Produtos, estoque e Eva integrada · R$ 197/mês", url: "https://sennx-crm.vercel.app", Icon: LayoutDashboard },
+                      { nome: "Sennx SDR IA", desc: "Eva vendendo e qualificando no WhatsApp · R$ 197/mês", url: "https://sennx-sdr-ia.vercel.app", Icon: BotMessageSquare },
                     ].map(({ nome, desc, url, Icon }) => (
                       <a
                         key={url}
@@ -2061,7 +2061,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                                   <span className="block text-xs">{c.contact ?? ""}</span>
                                 </td>
                                 <td className="px-4 py-3 font-medium text-slate-800">
-                                  {c.monthly_cents ? `${brl(c.monthly_cents / 100)}/mês` : "A definir"}
+                                  {`${brl((c.monthly_cents || 19700) / 100)}/mês`}
                                 </td>
                                 <td className="px-4 py-3">
                                   <Badge variant="outline" className={c.status === "bloqueada" ? "border-red-200 bg-red-50 text-red-700" : c.status === "cancelada" ? "border-slate-300 bg-slate-100 text-slate-600" : c.status === "trial" ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>

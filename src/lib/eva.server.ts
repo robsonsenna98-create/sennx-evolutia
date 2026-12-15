@@ -16,13 +16,47 @@ export async function runEva(conversationId: string) {
   const name = agent?.name ?? "Eva";
   const history = (msgs ?? []).map((m) => `${m.sender === "lead" ? "Cliente" : name}: ${m.body}`).join("\n");
 
-  const stream = await streamResponse({
-    model: "openai/gpt-6-astra",
-    instructions: `Você é ${name}, SDR virtual de vendas no WhatsApp. Tom: ${agent?.tone ?? "consultivo"}. Responda em português brasileiro, mensagens curtas e naturais de WhatsApp.
+  const instructions = `Você é ${name}, SDR virtual de vendas no WhatsApp. Tom: ${agent?.tone ?? "consultivo"}. Responda em português brasileiro, mensagens curtas e naturais de WhatsApp.
 Roteiro da empresa:
 ${agent?.script || "Entenda a necessidade, o orçamento, o prazo e quem decide. Proponha uma reunião quando o lead estiver qualificado."}
-Avalie também o lead: score de 0 a 100 (interesse, orçamento, autoridade, necessidade, prazo) e a próxima etapa do funil entre: ${STAGE_IDS.join(", ")}.`,
-    input: `Conversa até agora:\n${history}\n\nEscreva a próxima resposta de ${name} e a avaliação.`,
+Avalie também o lead: score de 0 a 100 (interesse, orçamento, autoridade, necessidade, prazo) e a próxima etapa do funil entre: ${STAGE_IDS.join(", ")}.`;
+  const input = `Conversa até agora:\n${history}\n\nEscreva a próxima resposta de ${name} e a avaliação.`;
+
+  // Gemini direto primeiro (chave gratuita GEMINI_API_KEY na Vercel, sem
+  // depender de créditos Lovable); gateway Lovable como fallback.
+  const geminiKey = process.env["GEMINI_API_KEY"];
+  if (geminiKey) {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${geminiKey}` },
+      body: JSON.stringify({
+        model: process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite",
+        temperature: 0.3,
+        max_tokens: 600,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content: `${instructions}\nResponda SOMENTE com JSON válido: {"reply": string, "score": number, "suggested_stage": uma de ${STAGE_IDS.join("|")}, "next_step": string curta}.`,
+          },
+          { role: "user", content: input },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini respondeu ${res.status} — confira a GEMINI_API_KEY na Vercel`);
+    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const text = data.choices?.[0]?.message?.content ?? "";
+    const result = JSON.parse(text.replace(/^```json\s*|\s*```$/g, "")) as EvaResult;
+    return finishEva(conv, result);
+  }
+  if (!process.env["LOVABLE_API_KEY"]) {
+    throw new Error("Eva sem chave de IA: cadastre GEMINI_API_KEY nas variáveis da Vercel (projeto sennx-evolutia) e faça redeploy");
+  }
+
+  const stream = await streamResponse({
+    model: "openai/gpt-6-astra",
+    instructions,
+    input,
     text: {
       format: {
         type: "json_schema",
@@ -47,6 +81,12 @@ Avalie também o lead: score de 0 a 100 (interesse, orçamento, autoridade, nece
     if (ev.type === "response.output_text.delta") out += ev.delta;
   }
   const result = JSON.parse(out) as EvaResult;
+  return finishEva(conv, result);
+}
+
+type Conversation = { id: string; company_id: string; lead_id: string | null; contact_name: string | null; phone: string | null };
+
+async function finishEva(conv: Conversation, result: EvaResult) {
   const score = clampScore(result.score);
 
   await supabaseAdmin.from("messages").insert({ company_id: conv.company_id, conversation_id: conv.id, sender: "eva", body: result.reply });
@@ -56,7 +96,7 @@ Avalie também o lead: score de 0 a 100 (interesse, orçamento, autoridade, nece
   if (!leadId) {
     const { data: lead } = await supabaseAdmin
       .from("leads")
-      .insert({ company_id: conv.company_id, name: conv.contact_name, phone: conv.phone, source: "WhatsApp", stage: "contato" })
+      .insert({ company_id: conv.company_id, name: conv.contact_name ?? "Cliente", phone: conv.phone, source: "WhatsApp", stage: "contato" })
       .select("id")
       .single();
     leadId = lead?.id ?? null;
