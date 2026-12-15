@@ -29,13 +29,22 @@ export const createCompanyUser = createServerFn({ method: "POST" })
   });
 
 /* ------------------------------------------------------------------ */
-/* Empresas clientes (Mobilidade / CRM FS Íntimos / Maria SDR IA)      */
+/* Empresas clientes (Mobilidade / CRM FS Íntimos / Sennx SDR IA)      */
 /* Reaproveita companies + invoices; projeto/responsável/contato e     */
 /* mensalidade ficam em integrations (provider "sennx_project").       */
 /* Bloqueio: fatura pendente vencida há mais de 7 dias => bloqueada.  */
 /* ------------------------------------------------------------------ */
 
-export const SENNX_PROJECTS = ["mobilidade", "crm-fs-intimos", "maria-sdr-ia"] as const;
+export const SENNX_PROJECTS = ["mobilidade", "crm-fs-intimos", "sennx-sdr-ia"] as const;
+
+/* Compatibilidade de leitura: registros antigos do projeto SDR (id
+   anterior) são exibidos como Sennx SDR IA, sem mostrar o nome antigo. */
+function normalizeProject(p: unknown): string | null {
+  if (typeof p !== "string" || !p) return null;
+  if ((SENNX_PROJECTS as readonly string[]).includes(p)) return p;
+  if (p.includes("sdr")) return "sennx-sdr-ia";
+  return p;
+}
 
 async function requireSuperAdmin(context: { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string }) {
   const { data: isSuper } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" });
@@ -124,7 +133,7 @@ export const listClientCompanies = createServerFn({ method: "GET" })
         id: c.id,
         name: c.name,
         status,
-        project: typeof cfg["project"] === "string" ? cfg["project"] : null,
+        project: normalizeProject(cfg["project"]),
         responsible: typeof cfg["responsible"] === "string" ? cfg["responsible"] : null,
         contact: typeof cfg["contact"] === "string" ? cfg["contact"] : null,
         monthly_cents: typeof cfg["monthly_cents"] === "number" ? cfg["monthly_cents"] : null,

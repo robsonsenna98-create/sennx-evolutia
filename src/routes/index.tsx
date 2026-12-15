@@ -135,8 +135,15 @@ interface CompanyRow {
 const PROJECT_LABELS: Record<string, string> = {
   mobilidade: "Sennx Mobilidade",
   "crm-fs-intimos": "CRM FS Íntimos",
-  "maria-sdr-ia": "Maria SDR IA",
+  "sennx-sdr-ia": "Sennx SDR IA",
 };
+
+/* Registros antigos do projeto SDR exibem o nome novo. */
+function projectLabel(p: string): string {
+  if (PROJECT_LABELS[p]) return PROJECT_LABELS[p];
+  if (p.includes("sdr")) return PROJECT_LABELS["sennx-sdr-ia"];
+  return p;
+}
 
 function errText(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -736,7 +743,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
           name: coName.trim(),
           responsible: coResponsible.trim(),
           contact: coContact.trim(),
-          project: coProject as "mobilidade" | "crm-fs-intimos" | "maria-sdr-ia",
+          project: coProject as "mobilidade" | "crm-fs-intimos" | "sennx-sdr-ia",
           monthly_cents: monthly,
         },
       });
@@ -1703,7 +1710,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                       <SelectContent>
                         <SelectItem value="mobilidade">Sennx Mobilidade</SelectItem>
                         <SelectItem value="crm-fs-intimos">CRM FS Íntimos</SelectItem>
-                        <SelectItem value="maria-sdr-ia">Maria SDR IA</SelectItem>
+                        <SelectItem value="sennx-sdr-ia">Sennx SDR IA</SelectItem>
                       </SelectContent>
                     </Select></div>
                     <div><Label>Responsável *</Label><Input value={coResponsible} onChange={(e) => setCoResponsible(e.target.value)} placeholder="Nome do responsável" required /></div>
@@ -1761,7 +1768,7 @@ function AppView({ tenant, onLogout }: { tenant: Tenant; onLogout: () => void })
                           <span>
                             <span className="flex items-center gap-2 font-medium"><span className={`h-2.5 w-2.5 rounded-full ${c.status === "bloqueada" ? "bg-red-500" : c.status === "trial" ? "bg-amber-500" : "bg-emerald-500"}`} />{c.name}</span>
                             <span className="mt-1 block text-xs text-slate-500">
-                              {c.project ? PROJECT_LABELS[c.project] ?? c.project : "Sem projeto vinculado"}
+                              {c.project ? projectLabel(c.project) : "Sem projeto vinculado"}
                               {c.responsible ? ` · ${c.responsible}` : ""}
                               {c.contact ? ` · ${c.contact}` : ""}
                               {c.monthly_cents ? ` · ${brl(c.monthly_cents / 100)}/mês` : ""}
